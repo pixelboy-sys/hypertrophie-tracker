@@ -99,7 +99,7 @@ const LIB=[
 ['brustpresse','Brustpresse (Maschine)','brust','c',8,12,5],['dips','Dips','brust','c',6,12,2.5],
 ['butterfly','Butterfly (Maschine)','brust','i',10,15,2.5],['kabel_fly','Cable Fly','brust','i',12,20,1.25],
 ['klimmzug','Klimmzüge','ruecken','c',6,10,2.5],['latzug','Latzug','ruecken','c',8,12,5],['rudern_lh','Rudern vorgebeugt (Langhantel)','ruecken','c',6,10,2.5],
-['rudern_kh','Rudern einarmig (Kurzhantel)','ruecken','c',8,12,2],['kabelrudern','Kabelrudern sitzend','ruecken','c',10,15,5],['pullover','Pullover am Kabel','ruecken','i',12,20,2.5],
+['rudern_kh','Rudern einarmig (Kurzhantel)','ruecken','c',8,12,2],['kabelrudern','Kabelrudern sitzend','ruecken','c',10,15,5],['pullover','Überzüge am Kabel (Kabelzug oben)','ruecken','i',12,20,2.5],
 ['seitheben_kh','Seitheben (Kurzhantel)','seite','i',12,20,1],['seitheben_kabel','Seitheben am Kabel','seite','i',12,20,1.25],['seitheben_ma','Seitheben (Maschine)','seite','i',12,20,2.5],
 ['upright_sz','Upright Rows / Aufrechtes Rudern (SZ-Stange)','seite','c',10,15,2.5],['upright_kabel','Upright Rows / Aufrechtes Rudern am Kabel','seite','c',12,20,2.5],['upright_kh','Upright Rows / Aufrechtes Rudern (Kurzhantel)','seite','c',12,20,1],
 ['schulterdr_kh','Schulterdrücken (Kurzhantel)','vorne','c',8,12,2],['schulterdr_lh','Schulterdrücken (Langhantel)','vorne','c',6,10,2.5],
@@ -123,7 +123,7 @@ const TPL=[
  {name:'Drücken A',ex:[['bankdruecken',3,6,8],['dips',3,8,12],['fly_flach',2,10,15],['seitheben_kh',3,12,15],['trizeps_kabel',3,10,15]]},
  {name:'Ziehen A',ex:[['latzug',3,8,12],['rudern_lh',3,8,10],['lh_curl',3,8,12],['upright_kh',3,12,15],['schraeg_curl',2,10,15]]},
  {name:'Drücken B',ex:[['dips',3,8,12],['kh_schraeg',2,8,10],['fly_schraeg',2,10,15],['seitheben_kh',3,12,15],['overhead_kabel',3,10,15]]},
- {name:'Ziehen B',ex:[['rudern_kh',3,8,12],['latzug',3,8,12],['kabel_curl_liegend',3,10,15],['seitheben_kh',3,12,15],['shrugs_kh',2,10,15]]}]},
+ {name:'Ziehen B',ex:[['pullover',3,12,15],['latzug',3,8,12],['kabel_curl_liegend',3,10,15],['seitheben_kh',3,12,15],['shrugs_kh',2,10,15]]}]},
 {name:'Push / Pull / Beine',days:[{name:'Push',ex:['bankdruecken','kh_schraeg','kabel_fly','seitheben_kh','trizeps_kabel','overhead_kabel']},{name:'Pull',ex:['klimmzug','kabelrudern','facepull','kh_curl','hammer']},{name:'Beine',ex:['kniebeuge','rdl','beincurl_l','beinstrecker','waden_st']}]},
 {name:'Oberkörper / Unterkörper',days:[{name:'Oberkörper A',ex:['bankdruecken','rudern_lh','kh_schraeg','latzug','seitheben_kh','kh_curl','trizeps_kabel']},{name:'Unterkörper A',ex:['kniebeuge','rdl','beinstrecker','beincurl_s','waden_st']},{name:'Oberkörper B',ex:['schraeg_lh','klimmzug','brustpresse','kabelrudern','seitheben_kabel','schraeg_curl','overhead_kabel']},{name:'Unterkörper B',ex:['hackenschmidt','hipthrust','beincurl_l','beinpresse','waden_si']}]},
 {name:'Brust & Arme Fokus',days:[{name:'Brust + Arme 1',ex:['bankdruecken','kh_schraeg','butterfly','kh_curl','trizeps_kabel','seitheben_kh']},{name:'Rücken + Beine',ex:['latzug','kabelrudern','kniebeuge','beincurl_l']},{name:'Brust + Arme 2',ex:['schraeg_lh','dips','kabel_fly','schraeg_curl','overhead_kabel','seitheben_kabel']},{name:'Schulter + Arme',ex:['seitheben_ma','reverse_fly','hammer','skullcrusher','scott_curl']}]}];
