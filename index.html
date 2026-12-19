@@ -105,7 +105,7 @@ const LIB=[
 ['klimmzug','Pull-Ups','ruecken','c',6,10,2.5,'Klimmzüge'],['latzug','Lat Pulldown','ruecken','c',8,12,5,'Latzug'],['rudern_lh','Barbell Row','ruecken','c',6,10,2.5,'Rudern vorgebeugt (Langhantel)'],
 ['rudern_kh','Single-Arm Dumbbell Row','ruecken','c',8,12,2,'Rudern einarmig (Kurzhantel)'],['kabelrudern','Seated Cable Row','ruecken','c',10,15,5,'Kabelrudern sitzend'],['pullover','Cable Pullover','ruecken','i',12,20,2.5,'Überzüge am Kabel (Kabelzug oben)'],
 ['seitheben_kh','Dumbbell Lateral Raise','seite','i',12,20,1,'Seitheben (Kurzhantel)'],['seitheben_kabel','Cable Lateral Raise','seite','i',12,20,1.25,'Seitheben am Kabel'],['seitheben_ma','Machine Lateral Raise','seite','i',12,20,2.5,'Seitheben (Maschine)'],
-['upright_sz','EZ-Bar Upright Row','seite','c',10,15,2.5,'Upright Rows / Aufrechtes Rudern (SZ-Stange)'],['upright_kabel','Cable Upright Row','seite','c',12,20,2.5,'Upright Rows / Aufrechtes Rudern am Kabel'],['upright_kh','Dumbbell Upright Row','seite','c',12,20,1,'Upright Rows / Aufrechtes Rudern (Kurzhantel)'],
+['upright_lh','Barbell Upright Row','seite','c',10,15,2.5,'Aufrechtes Rudern (Langhantel)'],['upright_sz','EZ-Bar Upright Row','seite','c',10,15,2.5,'Upright Rows / Aufrechtes Rudern (SZ-Stange)'],['upright_kabel','Cable Upright Row','seite','c',12,20,2.5,'Upright Rows / Aufrechtes Rudern am Kabel'],['upright_kh','Dumbbell Upright Row','seite','c',12,20,1,'Upright Rows / Aufrechtes Rudern (Kurzhantel)'],
 ['schulterdr_kh','Dumbbell Shoulder Press','vorne','c',8,12,2,'Schulterdrücken (Kurzhantel)'],['schulterdr_lh','Barbell Overhead Press','vorne','c',6,10,2.5,'Schulterdrücken (Langhantel)'],
 ['reverse_fly','Dumbbell Reverse Fly','hinten','i',12,20,1,'Reverse Fly (Kurzhantel)'],['facepull','Face Pull','hinten','i',12,20,2.5,'Face Pull'],['reverse_bf','Reverse Pec Deck','hinten','i',12,20,2.5,'Reverse Butterfly (Maschine)'],
 ['lh_curl','Barbell Curl','bizeps','i',8,12,2.5,'Bizepscurl (Langhantel)'],['sz_curl','EZ-Bar Curl','bizeps','i',8,12,2.5,'SZ-Curl'],['kh_curl','Dumbbell Curl','bizeps','i',8,15,1,'Bizepscurl (Kurzhantel)'],['hammer','Hammer Curl','bizeps','i',8,15,1,'Hammercurl'],
@@ -139,7 +139,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='1.8';
+const APP_VERSION='1.9';
 const S={lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -340,23 +340,27 @@ function vTrain(){
       '<button class="btn p" data-a="log" data-i="'+i+'">'+L('Satz','Set')+' ✓</button></div></div>';
   });
   const wi=weekInfo(s.date);
-  const chips=MUS.map(M=>'<button class="opt'+(S.q==='@'+M.id?' on':'')+'" data-a="mchip" data-m="'+M.id+'">'+esc(mn(M.id))+'</button>').join('');
-  h+='<div class="card"><h3 style="font-size:20px">'+L('Übung hinzufügen','Add exercise')+'</h3><input class="n" style="text-align:left;margin-top:8px" id="exsearch" data-free="1" placeholder="'+L('Übung suchen, z. B. Lateral Raise','Search exercise, e.g. Lateral Raise')+'" value="'+esc(S.q.startsWith('@')?'':S.q)+'"><div class="opts">'+chips+'</div><div class="res" id="res"></div></div>';
+
+  h+='<div class="card"><h3 style="font-size:20px">'+L('Übung hinzufügen','Add exercise')+'</h3><input class="n" style="text-align:left;margin-top:8px" id="exsearch" data-free="1" placeholder="'+L('Übung suchen, z. B. Lateral Raise','Search exercise, e.g. Lateral Raise')+'" value="'+esc(S.q.startsWith('@')?'':S.q)+'">'+exChips(S.q,'mchip','')+'<div class="res" id="res"></div></div>';
   h+='<div class="row"><button class="btn p" style="flex:1" data-a="finish">'+L('Training beenden','Finish workout')+'</button><button class="btn d" data-a="discard">'+L('Verwerfen','Discard')+'</button></div>';
   if(wi.deload)h='<div class="card sm"><b>Deload:</b> '+L('halbe Sätze, leichter, kein Versagen.','half the sets, lighter, no failure.')+'</div>'+h;
   return h;
 }
-function searchR(){
-  const r=$('res');if(!r)return;const s=active();if(!s)return;
+// Trefferliste der Übungssuche. q: Suchtext oder '@muskel' für einen Muskel-Chip; add/newex: Aktionen der Knöpfe; attrs: zusätzliche Attribute.
+function exResults(q,add,newex,attrs){
   let list;
-  if(S.q.startsWith('@')){const m=S.q.slice(1);list=allEx().filter(e=>e.m===m);
+  if(q.startsWith('@')){const m=q.slice(1);list=allEx().filter(e=>e.m===m);
     const used=new Map();for(const x of sorted())for(const it of x.items||[])used.set(it.ex,x.start||0);
     list.sort((a,b)=>(used.get(b.id)||0)-(used.get(a.id)||0));}
-  else{const q=S.q.trim().toLowerCase();if(!q){r.innerHTML='';return}
-    list=allEx().filter(e=>e.n.toLowerCase().includes(q)||(e.de||'').toLowerCase().includes(q)||MM[e.m].n.toLowerCase().includes(q)||MM[e.m].en.toLowerCase().includes(q));}
-  r.innerHTML=list.slice(0,30).map(e=>{const h0=hist(e.id);const l=h0.length?h0[h0.length-1]:null;return '<button data-a="addex" data-ex="'+esc(e.id)+'"><b>'+esc(e.n)+'</b> <span class="sm mut">'+esc(mn(e.m))+(l?' · '+L('zuletzt ','last ')+fdate(l.s.date):'')+'</span></button>'}).join('')+
-   (!S.q.startsWith('@')?'<button data-a="newex"><b>+ '+L('Neue Übung „'+esc(S.q.trim())+'“ anlegen','Create exercise “'+esc(S.q.trim())+'”')+'</b></button>':'');
+  else{const t=q.trim().toLowerCase();if(!t)return '';
+    list=allEx().filter(e=>e.n.toLowerCase().includes(t)||(e.de||'').toLowerCase().includes(t)||MM[e.m].n.toLowerCase().includes(t)||MM[e.m].en.toLowerCase().includes(t));}
+  return list.slice(0,30).map(e=>{const h0=hist(e.id);const l=h0.length?h0[h0.length-1]:null;return '<button data-a="'+add+'" data-ex="'+esc(e.id)+'" '+attrs+'><b>'+esc(e.n)+'</b> <span class="sm mut">'+esc(mn(e.m))+(l?' · '+L('zuletzt ','last ')+fdate(l.s.date):'')+'</span></button>'}).join('')+
+   (!q.startsWith('@')?'<button data-a="'+newex+'" '+attrs+'><b>+ '+L('Neue Übung „'+esc(q.trim())+'“ anlegen','Create exercise “'+esc(q.trim())+'”')+'</b></button>':'');
 }
+function exChips(q,act,attrs){return '<div class="opts">'+MUS.map(M=>'<button class="opt'+(q==='@'+M.id?' on':'')+'" data-a="'+act+'" data-m="'+M.id+'" '+attrs+'>'+esc(mn(M.id))+'</button>').join('')+'</div>'}
+function searchR(){const r=$('res');if(!r||!active())return;r.innerHTML=exResults(S.q,'addex','newex','')}
+function pickR(){const r=$('pkres');if(!r||!S.pick)return;r.innerHTML=exResults(S.pick.q,'paddex','newexp','data-di="'+S.pick.di+'"')||'<p class="sm mut" style="margin:8px 0 0">'+L('Suche eine Übung oder tippe auf einen Muskel.','Search for an exercise or tap a muscle.')+'</p>'}
+
 function vHist(){
   const ss=sorted().filter(s=>s.status==='fertig').reverse();
   if(!ss.length)return '<div class="card mut">'+L('Noch keine abgeschlossenen Trainings.','No finished workouts yet.')+'</div>';
@@ -414,7 +418,10 @@ function progSheet(id){
   return '<h2>'+L('Programm bearbeiten','Edit program')+'</h2><div class="fld"><label for="pn">Name</label><input class="n" style="text-align:left" id="pn" value="'+esc(p.name)+'"></div>'+
   p.days.map((d,di)=>'<div class="card"><div class="row sp"><input class="n" style="text-align:left;flex:1;font-weight:700" data-a2="dayname" data-di="'+di+'" value="'+esc(d.name)+'" aria-label="'+L('Name Tag ','Name day ')+(di+1)+'"><button class="btn s d" data-a="pday" data-di="'+di+'">'+L('Tag löschen','Delete day')+'</button></div>'+
     d.ex.map(pex).map((x,xi)=>'<div class="logrow"><b>'+(xi+1)+'</b><span>'+esc(exInfo(x.ex).n)+(x.sets?' <span class="mut sm">· '+x.sets+' '+L('Sätze','sets')+'</span>':'')+'</span><span class="row"><button class="btn s" data-a="pset" data-di="'+di+'" data-xi="'+xi+'" data-d="-1" aria-label="'+L('Weniger Sätze','Fewer sets')+'">−</button><button class="btn s" data-a="pset" data-di="'+di+'" data-xi="'+xi+'" data-d="1" aria-label="'+L('Mehr Sätze','More sets')+'">+</button><button class="btn s" data-a="pmv" data-di="'+di+'" data-xi="'+xi+'" data-d="-1" aria-label="'+L('Nach oben','Move up')+'">↑</button><button class="btn s d" data-a="prm" data-di="'+di+'" data-xi="'+xi+'" aria-label="'+L('Entfernen','Remove')+'">✕</button></span></div>').join('')+
-    '<select class="n" style="margin-top:8px" data-a2="padd" data-di="'+di+'"><option value="">+ '+L('Übung hinzufügen','Add exercise')+'</option>'+MUS.map(M=>'<optgroup label="'+esc(mn(M.id))+'">'+allEx().filter(e=>e.m===M.id).map(e=>'<option value="'+esc(e.id)+'">'+esc(e.n)+'</option>').join('')+'</optgroup>').join('')+'</select></div>').join('')+
+    (S.pick&&S.pick.di===di?'<div style="margin-top:10px"><div class="row sp"><b>'+L('Übung hinzufügen','Add exercise')+'</b><button class="btn s" data-a="pclose">'+L('Fertig','Done')+'</button></div>'+
+      '<input class="n" style="text-align:left;margin-top:8px" id="pksearch" data-free="1" placeholder="'+L('Übung suchen, z. B. Lateral Raise','Search exercise, e.g. Lateral Raise')+'" value="'+esc(S.pick.q.startsWith('@')?'':S.pick.q)+'">'+
+      exChips(S.pick.q,'pchip','data-di="'+di+'"')+'<div class="res" id="pkres"></div></div>'
+     :'<button class="btn w" style="margin-top:8px" data-a="popen" data-di="'+di+'">+ '+L('Übung hinzufügen','Add exercise')+'</button>')+'</div>').join('')+
   '<button class="btn w" data-a="paddday">+ '+L('Tag hinzufügen','Add day')+'</button><button class="btn p w" style="margin-top:8px" data-a="psave">'+L('Fertig','Done')+'</button>';
 }
 function newExSheet(){
@@ -431,6 +438,7 @@ function sheetR(){
   const inner=sh.type==='gen'?genSheet():sh.type==='ex'?exSheet(sh.ex):sh.type==='fb'?fbSheet():sh.type==='prog'?progSheet(sh.id):sh.type==='newex'?newExSheet():confirmSheet();
   o.innerHTML='<div class="ov" data-a="ovbg"><div class="sh" role="dialog" aria-modal="true" data-key="'+esc(key)+'">'+inner+'</div></div>';
   o.querySelector('.sh').scrollTop=top;
+  if(sh.type==='prog')pickR();
 }
 function ask(title,text,ok,fn){S.sheet={type:'confirm',title,text,ok,fn};sheetR()}
 
@@ -439,7 +447,7 @@ function ask(title,text,ok,fn){S.sheet={type:'confirm',title,text,ok,fn};sheetR(
 // Geräte, die eine Übung braucht (leer = ohne Geräte). Eigene Übungen haben keine Angabe und gelten als verfügbar.
 const EQ={bankdruecken:['lh','bank','rack'],schraeg_lh:['lh','bank','rack'],kh_bank:['kh','bank'],kh_schraeg:['kh','bank'],brustpresse:['ma'],dips:['dip'],
  butterfly:['ma'],kabel_fly:['cc'],fly_flach:['kh','bank'],fly_schraeg:['kh','bank'],klimmzug:['klz'],latzug:['ko'],rudern_lh:['lh'],rudern_kh:['kh','bank'],
- kabelrudern:['ku'],pullover:['ko'],seitheben_kh:['kh'],seitheben_kabel:['ku'],seitheben_ma:['ma'],upright_sz:['lh'],upright_kabel:['ku'],upright_kh:['kh'],
+ kabelrudern:['ku'],pullover:['ko'],seitheben_kh:['kh'],seitheben_kabel:['ku'],seitheben_ma:['ma'],upright_lh:['lh'],upright_sz:['lh'],upright_kabel:['ku'],upright_kh:['kh'],
  schulterdr_kh:['kh','bank'],schulterdr_lh:['lh','rack'],reverse_fly:['kh'],facepull:['ko'],reverse_bf:['ma'],lh_curl:['lh'],sz_curl:['lh'],kh_curl:['kh'],
  hammer:['kh'],schraeg_curl:['kh','bank'],kabel_curl:['ku'],scott_curl:['ma'],konzentration:['kh','bank'],kabel_curl_liegend:['ko','bank'],
  trizeps_kabel:['ko'],overhead_kabel:['ko'],skullcrusher:['lh','bank'],enges_bank:['lh','bank','rack'],kniebeuge:['lh','rack'],hackenschmidt:['ma'],
@@ -451,7 +459,7 @@ const EQL=()=>[['lh',L('Langhantel (auch SZ-Stange)','Barbell (incl. EZ bar)')],
  ['ma',L('Maschinen (Beinpresse, Beincurl, Butterfly …)','Machines (leg press, leg curl, pec deck …)')],['klz',L('Klimmzugstange','Pull-up bar')],['dip',L('Dip-Station','Dip station')]];
 // Bevorzugte Reihenfolge pro Muskel: zuerst die bewährten Übungen
 const RANK={brust:['bankdruecken','kh_schraeg','kh_bank','schraeg_lh','dips','brustpresse','kabel_fly','butterfly','fly_flach','fly_schraeg'],
- ruecken:['latzug','kabelrudern','klimmzug','rudern_kh','rudern_lh','pullover'],seite:['seitheben_kh','seitheben_kabel','seitheben_ma','upright_kh','upright_kabel','upright_sz'],
+ ruecken:['latzug','kabelrudern','klimmzug','rudern_kh','rudern_lh','pullover'],seite:['seitheben_kh','seitheben_kabel','seitheben_ma','upright_kh','upright_kabel','upright_lh','upright_sz'],
  vorne:['schulterdr_kh','schulterdr_lh'],hinten:['facepull','reverse_bf','reverse_fly'],
  bizeps:['kh_curl','schraeg_curl','lh_curl','hammer','kabel_curl','scott_curl','sz_curl','konzentration','kabel_curl_liegend'],
  trizeps:['trizeps_kabel','overhead_kabel','skullcrusher','enges_bank'],quad:['kniebeuge','beinpresse','hackenschmidt','bulgarian','beinstrecker'],
@@ -603,12 +611,20 @@ const A={
     S.settings.ov=S.settings.ov||{};S.settings.ov[d.ex]={r:[Math.round(lo),Math.round(hi)],s:st??0};saveSettings();S.sheet=null;
     const s=active();if(s)s.items.forEach((it,i)=>{if(it.ex===d.ex)delete S.drafts[s.id+'-'+i]});toast(L('Gespeichert.','Saved.'));render()},
   newex:()=>{S.sheet={type:'newex',name:S.q.trim()};sheetR()},
+  popen:d=>{S.pick={di:+d.di,q:''};sheetR();const i=$('pksearch');if(i)i.focus()},
+  pclose:()=>{S.pick=null;sheetR()},
+  pchip:d=>{S.pick.q=S.pick.q==='@'+d.m?'':'@'+d.m;sheetR()},
+  paddex:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days[+d.di].ex.push({ex:d.ex,sets:3});saveProg(p);toast(exInfo(d.ex).n+' '+L('hinzugefügt','added'));sheetR()},
+  newexp:d=>{S.sheet={type:'newex',name:S.pick.q.startsWith('@')?'':S.pick.q.trim(),back:{prog:S.sheet.id,di:+d.di}};sheetR()},
   savenewex:()=>{const n=$('nn').value.trim();if(!n){toast(L('Bitte Namen eingeben.','Please enter a name.'));return}
     const lo=num($('nlo').value)||10,hi=num($('nhi').value)||15;
     const c={id:'c_'+uidg(),n,m:$('nm').value,t:$('nt').value,r:[Math.round(Math.min(lo,hi)),Math.round(Math.max(lo,hi))],s:num($('nst').value)??2.5};
-    S.settings.custom=[...(S.settings.custom||[]),c];saveSettings();S.sheet=null;S.q='';
+    S.settings.custom=[...(S.settings.custom||[]),c];saveSettings();
+    const back=S.sheet.back;
+    if(back){const p=S.programs.find(x=>x.id===back.prog);if(p){p.days[back.di].ex.push({ex:c.id,sets:3});saveProg(p)}S.pick={di:back.di,q:''};S.sheet={type:'prog',id:back.prog};render();return}
+    S.sheet=null;S.q='';
     const s=active();if(s){s.items.push({ex:c.id,sets:[],rirT:rirFor(weekInfo(s.date))});replan(s);saveSess(s)}render()},
-  close:()=>{S.sheet=null;sheetR()},
+  close:()=>{const b=S.sheet&&S.sheet.back;S.sheet=b?{type:'prog',id:b.prog}:null;if(!b)S.pick=null;sheetR()},
   ovbg:(d,ev)=>{if(ev.target.classList.contains('ov')){S.sheet=null;sheetR()}},
   cok:()=>{const f=S.sheet.fn;S.sheet=null;f();sheetR()},
   genopen:()=>{S.gen=genNew();S.sheet={type:'gen'};sheetR()},
@@ -629,14 +645,14 @@ const A={
       const [ex,sets,lo,hi]=x;S.settings.ov[ex]={...(S.settings.ov[ex]||{}),r:[lo,hi]};return {ex,sets}})}));
     saveSettings();const p={id:uidg(),name:t.name,days,next:0};S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.sheet={type:'prog',id:p.id};render()},
   actprog:d=>{S.settings.activeProg=d.id;saveSettings();render()},
-  editprog:d=>{S.sheet={type:'prog',id:d.id};sheetR()},
+  editprog:d=>{S.pick=null;S.sheet={type:'prog',id:d.id};sheetR()},
   delprog:d=>ask(L('Programm löschen?','Delete program?'),L('Das Programm wird gelöscht. Deine Trainings bleiben erhalten.','The program will be deleted. Your workouts are kept.'),L('Löschen','Delete'),()=>{S.programs=S.programs.filter(x=>x.id!==d.id);if(S.settings.activeProg===d.id){S.settings.activeProg='';saveSettings()}removeRec('programs',d.id);render()}),
   pday:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days.splice(+d.di,1);p.next=0;saveProg(p);sheetR()},
   paddday:()=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days.push({name:L('Tag ','Day ')+(p.days.length+1),ex:[]});saveProg(p);sheetR()},
   pmv:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const a=p.days[+d.di].ex,i=+d.xi;if(i>0){[a[i-1],a[i]]=[a[i],a[i-1]];saveProg(p);sheetR()}},
   pset:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const a=p.days[+d.di].ex,i=+d.xi;const x=pex(a[i]);a[i]={ex:x.ex,sets:Math.max(1,(x.sets||3)+(+d.d))};saveProg(p);sheetR()},
   prm:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days[+d.di].ex.splice(+d.xi,1);saveProg(p);sheetR()},
-  psave:()=>{const p=S.programs.find(x=>x.id===S.sheet.id);const n=$('pn').value.trim();if(n)p.name=n;saveProg(p);S.sheet=null;render()},
+  psave:()=>{S.pick=null;const p=S.programs.find(x=>x.id===S.sheet.id);const n=$('pn').value.trim();if(n)p.name=n;saveProg(p);S.sheet=null;render()},
   savemeso:()=>{S.settings.meso={start:$('md').value||S.settings.meso.start,weeks:+$('mw').value};saveSettings();toast(L('Gespeichert.','Saved.'));render()},
   newmeso:()=>ask(L('Neuen Mesozyklus starten?','Start new mesocycle?'),L('Start ist heute. Jeder Muskel startet in der Mitte zwischen Start- und Endwert des letzten Zyklus.','It starts today. Each muscle starts halfway between the start and end value of the last cycle.'),L('Starten','Start'),()=>{
     const st=S.settings;for(const M of MUS){const v=baseFor(M.id);if(v==null)continue;const a=st.mstart[M.id]??v;const n=Math.max(1,Math.round((a+v)/2));st.vol[M.id]=n;st.mstart[M.id]=n}
@@ -649,11 +665,11 @@ const A={
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f)f(b.dataset,ev)});
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='exsearch'){S.q=t.value;searchR();return}
+  if(t.id==='pksearch'){S.pick.q=t.value;pickR();return}
   if(t.dataset.k){const d=S.drafts[t.dataset.k]||(S.drafts[t.dataset.k]={});d[t.dataset.f]=t.value}
   if(t.dataset.a2==='dayname'){const p=S.programs.find(x=>x.id===S.sheet.id);p.days[+t.dataset.di].name=t.value;clearTimeout(t._t);t._t=setTimeout(()=>saveProg(p),600)}});
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.dataset.k){const d=S.drafts[t.dataset.k]||(S.drafts[t.dataset.k]={});d[t.dataset.f]=t.value}
-  if(t.dataset.a2==='padd'&&t.value){const p=S.programs.find(x=>x.id===S.sheet.id);p.days[+t.dataset.di].ex.push({ex:t.value,sets:3});saveProg(p);sheetR()}
   if(t.id==='imp'&&t.files[0]){const f=t.files[0];f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(e){toast(L('Datei ist kein gültiges Backup.','File is not a valid backup.'));return}
     if(!j||j.app!=='hypertrophie-tracker'){toast(L('Datei ist kein Backup dieser App.','File is not a backup of this app.'));return}
     ask(L('Backup einspielen?','Restore backup?'),L('Einstellungen werden ersetzt. Trainings und Programme aus dem Backup werden hinzugefügt oder überschrieben ('+(j.sessions||[]).length+' Trainings).','Settings will be replaced. Workouts and programs from the backup will be added or overwritten ('+(j.sessions||[]).length+' workouts).'),L('Einspielen','Restore'),()=>{
