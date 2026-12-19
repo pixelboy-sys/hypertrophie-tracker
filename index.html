@@ -92,41 +92,41 @@ const MUS=[
 {id:'brust',n:'Brust'},{id:'bizeps',n:'Bizeps'},{id:'trizeps',n:'Trizeps'},{id:'seite',n:'Seitliche Schulter'},{id:'ruecken',n:'Rücken'},{id:'hinten',n:'Hintere Schulter'},
 {id:'vorne',n:'Vordere Schulter'},{id:'quad',n:'Quadrizeps'},{id:'beuger',n:'Beinbeuger'},{id:'gesaess',n:'Gesäß'},{id:'waden',n:'Waden'},{id:'bauch',n:'Bauch'},{id:'nacken',n:'Nacken'}];
 const MM=Object.fromEntries(MUS.map(m=>[m.id,m]));
-// id, Name, Muskel, Typ (c=Grundübung, i=Isolation), Wiederholungsbereich, Gewichtsschritt in kg
+// id, Name, Muskel, Typ (c=Grundübung, i=Isolation), Wiederholungsbereich, Gewichtsschritt in kg, deutscher Name (nur für die Suche)
 const LIB=[
-['bankdruecken','Bankdrücken (Langhantel)','brust','c',6,10,2.5],['schraeg_lh','Schrägbankdrücken (Langhantel)','brust','c',6,10,2.5],
-['kh_bank','Bankdrücken (Kurzhantel)','brust','c',8,12,2],['kh_schraeg','Schrägbankdrücken (Kurzhantel)','brust','c',8,12,2],
-['brustpresse','Brustpresse (Maschine)','brust','c',8,12,5],['dips','Dips','brust','c',6,12,2.5],
-['butterfly','Butterfly (Maschine)','brust','i',10,15,2.5],['kabel_fly','Cable Fly','brust','i',12,20,1.25],
-['klimmzug','Klimmzüge','ruecken','c',6,10,2.5],['latzug','Latzug','ruecken','c',8,12,5],['rudern_lh','Rudern vorgebeugt (Langhantel)','ruecken','c',6,10,2.5],
-['rudern_kh','Rudern einarmig (Kurzhantel)','ruecken','c',8,12,2],['kabelrudern','Kabelrudern sitzend','ruecken','c',10,15,5],['pullover','Überzüge am Kabel (Kabelzug oben)','ruecken','i',12,20,2.5],
-['seitheben_kh','Seitheben (Kurzhantel)','seite','i',12,20,1],['seitheben_kabel','Seitheben am Kabel','seite','i',12,20,1.25],['seitheben_ma','Seitheben (Maschine)','seite','i',12,20,2.5],
-['upright_sz','Upright Rows / Aufrechtes Rudern (SZ-Stange)','seite','c',10,15,2.5],['upright_kabel','Upright Rows / Aufrechtes Rudern am Kabel','seite','c',12,20,2.5],['upright_kh','Upright Rows / Aufrechtes Rudern (Kurzhantel)','seite','c',12,20,1],
-['schulterdr_kh','Schulterdrücken (Kurzhantel)','vorne','c',8,12,2],['schulterdr_lh','Schulterdrücken (Langhantel)','vorne','c',6,10,2.5],
-['reverse_fly','Reverse Fly (Kurzhantel)','hinten','i',12,20,1],['facepull','Face Pull','hinten','i',12,20,2.5],['reverse_bf','Reverse Butterfly (Maschine)','hinten','i',12,20,2.5],
-['lh_curl','Bizepscurl (Langhantel)','bizeps','i',8,12,2.5],['sz_curl','SZ-Curl','bizeps','i',8,12,2.5],['kh_curl','Bizepscurl (Kurzhantel)','bizeps','i',8,15,1],['hammer','Hammercurl','bizeps','i',8,15,1],
-['schraeg_curl','Schrägbank-Curls (Kurzhanteln)','bizeps','i',10,15,1],['kabel_curl','Bizepscurl am Kabel','bizeps','i',10,15,2.5],['scott_curl','Scottcurl','bizeps','i',8,12,2.5],
-['trizeps_kabel','Trizeps-Pushdowns (Kabelzug oben)','trizeps','i',10,15,2.5],['overhead_kabel','Trizeps-Strecken über Kopf (Kabelzug oben, Rücken zum Kabel)','trizeps','i',10,15,2.5],
-['skullcrusher','Skullcrusher','trizeps','i',8,12,2.5],['enges_bank','Enges Bankdrücken','trizeps','c',6,10,2.5],
-['kniebeuge','Kniebeugen','quad','c',5,8,5],['hackenschmidt','Hackenschmidt','quad','c',8,12,5],['beinpresse','Beinpresse','quad','c',10,15,10],
-['beinstrecker','Beinstrecker','quad','i',12,20,5],['bulgarian','Bulgarian Split Squat','quad','c',8,12,2],
-['rdl','Rumänisches Kreuzheben','beuger','c',6,10,5],['beincurl_l','Beincurl liegend','beuger','i',10,15,2.5],['beincurl_s','Beincurl sitzend','beuger','i',10,15,2.5],
-['hipthrust','Hip Thrust','gesaess','c',8,12,5],['waden_st','Wadenheben stehend','waden','i',10,20,5],['waden_si','Wadenheben sitzend','waden','i',12,20,5],
-['kabelcrunch','Crunch am Kabel','bauch','i',10,20,2.5],['abwheel','Ab-Wheel','bauch','i',8,15,0],
-['konzentration','Konzentrationscurls (Kurzhantel)','bizeps','i',10,15,1],['kabel_curl_liegend','Liegende Kabel-Curls (Kabelzug oben)','bizeps','i',10,15,2.5],
-['fly_flach','Fliegende (Kurzhanteln, flache Bank)','brust','i',10,15,2],['fly_schraeg','Fliegende (Kurzhanteln, Schrägbank)','brust','i',10,15,2],
-['waden_einbein','Wadenheben einbeinig (Körpergewicht)','waden','i',15,20,0],['shrugs_kh','Shrugs (Kurzhanteln)','nacken','i',10,15,2],['beinheben','Beinheben hängend','bauch','i',10,20,0]];
+['bankdruecken','Barbell Bench Press','brust','c',6,10,2.5,'Bankdrücken (Langhantel)'],['schraeg_lh','Incline Barbell Bench Press','brust','c',6,10,2.5,'Schrägbankdrücken (Langhantel)'],
+['kh_bank','Dumbbell Bench Press','brust','c',8,12,2,'Bankdrücken (Kurzhantel)'],['kh_schraeg','Incline Dumbbell Press','brust','c',8,12,2,'Schrägbankdrücken (Kurzhantel)'],
+['brustpresse','Machine Chest Press','brust','c',8,12,5,'Brustpresse (Maschine)'],['dips','Dips','brust','c',6,12,2.5,'Dips'],
+['butterfly','Pec Deck','brust','i',10,15,2.5,'Butterfly (Maschine)'],['kabel_fly','Cable Fly','brust','i',12,20,1.25,'Cable Fly'],
+['klimmzug','Pull-Ups','ruecken','c',6,10,2.5,'Klimmzüge'],['latzug','Lat Pulldown','ruecken','c',8,12,5,'Latzug'],['rudern_lh','Barbell Row','ruecken','c',6,10,2.5,'Rudern vorgebeugt (Langhantel)'],
+['rudern_kh','Single-Arm Dumbbell Row','ruecken','c',8,12,2,'Rudern einarmig (Kurzhantel)'],['kabelrudern','Seated Cable Row','ruecken','c',10,15,5,'Kabelrudern sitzend'],['pullover','Cable Pullover','ruecken','i',12,20,2.5,'Überzüge am Kabel (Kabelzug oben)'],
+['seitheben_kh','Dumbbell Lateral Raise','seite','i',12,20,1,'Seitheben (Kurzhantel)'],['seitheben_kabel','Cable Lateral Raise','seite','i',12,20,1.25,'Seitheben am Kabel'],['seitheben_ma','Machine Lateral Raise','seite','i',12,20,2.5,'Seitheben (Maschine)'],
+['upright_sz','EZ-Bar Upright Row','seite','c',10,15,2.5,'Upright Rows / Aufrechtes Rudern (SZ-Stange)'],['upright_kabel','Cable Upright Row','seite','c',12,20,2.5,'Upright Rows / Aufrechtes Rudern am Kabel'],['upright_kh','Dumbbell Upright Row','seite','c',12,20,1,'Upright Rows / Aufrechtes Rudern (Kurzhantel)'],
+['schulterdr_kh','Dumbbell Shoulder Press','vorne','c',8,12,2,'Schulterdrücken (Kurzhantel)'],['schulterdr_lh','Barbell Overhead Press','vorne','c',6,10,2.5,'Schulterdrücken (Langhantel)'],
+['reverse_fly','Dumbbell Reverse Fly','hinten','i',12,20,1,'Reverse Fly (Kurzhantel)'],['facepull','Face Pull','hinten','i',12,20,2.5,'Face Pull'],['reverse_bf','Reverse Pec Deck','hinten','i',12,20,2.5,'Reverse Butterfly (Maschine)'],
+['lh_curl','Barbell Curl','bizeps','i',8,12,2.5,'Bizepscurl (Langhantel)'],['sz_curl','EZ-Bar Curl','bizeps','i',8,12,2.5,'SZ-Curl'],['kh_curl','Dumbbell Curl','bizeps','i',8,15,1,'Bizepscurl (Kurzhantel)'],['hammer','Hammer Curl','bizeps','i',8,15,1,'Hammercurl'],
+['schraeg_curl','Incline Dumbbell Curl','bizeps','i',10,15,1,'Schrägbank-Curls (Kurzhanteln)'],['kabel_curl','Cable Curl','bizeps','i',10,15,2.5,'Bizepscurl am Kabel'],['scott_curl','Preacher Curl','bizeps','i',8,12,2.5,'Scottcurl'],
+['trizeps_kabel','Triceps Pushdown','trizeps','i',10,15,2.5,'Trizeps-Pushdowns (Kabelzug oben)'],['overhead_kabel','Overhead Cable Triceps Extension','trizeps','i',10,15,2.5,'Trizeps-Strecken über Kopf (Kabelzug oben, Rücken zum Kabel)'],
+['skullcrusher','Skull Crusher','trizeps','i',8,12,2.5,'Skullcrusher'],['enges_bank','Close-Grip Bench Press','trizeps','c',6,10,2.5,'Enges Bankdrücken'],
+['kniebeuge','Barbell Squat','quad','c',5,8,5,'Kniebeugen'],['hackenschmidt','Hack Squat','quad','c',8,12,5,'Hackenschmidt'],['beinpresse','Leg Press','quad','c',10,15,10,'Beinpresse'],
+['beinstrecker','Leg Extension','quad','i',12,20,5,'Beinstrecker'],['bulgarian','Bulgarian Split Squat','quad','c',8,12,2,'Bulgarian Split Squat'],
+['rdl','Romanian Deadlift','beuger','c',6,10,5,'Rumänisches Kreuzheben'],['beincurl_l','Lying Leg Curl','beuger','i',10,15,2.5,'Beincurl liegend'],['beincurl_s','Seated Leg Curl','beuger','i',10,15,2.5,'Beincurl sitzend'],
+['hipthrust','Barbell Hip Thrust','gesaess','c',8,12,5,'Hip Thrust'],['waden_st','Standing Calf Raise','waden','i',10,20,5,'Wadenheben stehend'],['waden_si','Seated Calf Raise','waden','i',12,20,5,'Wadenheben sitzend'],
+['kabelcrunch','Cable Crunch','bauch','i',10,20,2.5,'Crunch am Kabel'],['abwheel','Ab Wheel Rollout','bauch','i',8,15,0,'Ab-Wheel'],
+['konzentration','Concentration Curl','bizeps','i',10,15,1,'Konzentrationscurls (Kurzhantel)'],['kabel_curl_liegend','Lying Cable Curl','bizeps','i',10,15,2.5,'Liegende Kabel-Curls (Kabelzug oben)'],
+['fly_flach','Dumbbell Fly','brust','i',10,15,2,'Fliegende (Kurzhanteln, flache Bank)'],['fly_schraeg','Incline Dumbbell Fly','brust','i',10,15,2,'Fliegende (Kurzhanteln, Schrägbank)'],
+['waden_einbein','Single-Leg Calf Raise','waden','i',15,20,0,'Wadenheben einbeinig (Körpergewicht)'],['shrugs_kh','Dumbbell Shrug','nacken','i',10,15,2,'Shrugs (Kurzhanteln)'],['beinheben','Hanging Leg Raise','bauch','i',10,20,0,'Beinheben hängend']];
 const TPL=[
-{name:'Arme / Beine / Drücken / Ziehen (6 Tage)',days:[
- {name:'Arme',ex:[['lh_curl',3,8,12],['skullcrusher',3,8,12],['konzentration',3,10,15],['trizeps_kabel',3,10,15],['seitheben_kh',3,12,15],['hammer',2,10,15]]},
- {name:'Beine',ex:[['waden_einbein',2,15,20],['kniebeuge',3,8,8],['hipthrust',3,8,12],['beinheben',2,10,20]]},
- {name:'Drücken A',ex:[['bankdruecken',3,6,8],['dips',3,8,12],['fly_flach',2,10,15],['seitheben_kh',3,12,15],['trizeps_kabel',3,10,15]]},
- {name:'Ziehen A',ex:[['latzug',3,8,12],['rudern_lh',3,8,10],['lh_curl',3,8,12],['upright_kh',3,12,15],['schraeg_curl',2,10,15]]},
- {name:'Drücken B',ex:[['dips',3,8,12],['kh_schraeg',2,8,10],['fly_schraeg',2,10,15],['seitheben_kh',3,12,15],['overhead_kabel',3,10,15]]},
- {name:'Ziehen B',ex:[['pullover',3,12,15],['latzug',3,8,12],['kabel_curl_liegend',3,10,15],['seitheben_kh',3,12,15],['shrugs_kh',2,10,15]]}]},
-{name:'Push / Pull / Beine',days:[{name:'Push',ex:['bankdruecken','kh_schraeg','kabel_fly','seitheben_kh','trizeps_kabel','overhead_kabel']},{name:'Pull',ex:['klimmzug','kabelrudern','facepull','kh_curl','hammer']},{name:'Beine',ex:['kniebeuge','rdl','beincurl_l','beinstrecker','waden_st']}]},
-{name:'Oberkörper / Unterkörper',days:[{name:'Oberkörper A',ex:['bankdruecken','rudern_lh','kh_schraeg','latzug','seitheben_kh','kh_curl','trizeps_kabel']},{name:'Unterkörper A',ex:['kniebeuge','rdl','beinstrecker','beincurl_s','waden_st']},{name:'Oberkörper B',ex:['schraeg_lh','klimmzug','brustpresse','kabelrudern','seitheben_kabel','schraeg_curl','overhead_kabel']},{name:'Unterkörper B',ex:['hackenschmidt','hipthrust','beincurl_l','beinpresse','waden_si']}]},
-{name:'Brust & Arme Fokus',days:[{name:'Brust + Arme 1',ex:['bankdruecken','kh_schraeg','butterfly','kh_curl','trizeps_kabel','seitheben_kh']},{name:'Rücken + Beine',ex:['latzug','kabelrudern','kniebeuge','beincurl_l']},{name:'Brust + Arme 2',ex:['schraeg_lh','dips','kabel_fly','schraeg_curl','overhead_kabel','seitheben_kabel']},{name:'Schulter + Arme',ex:['seitheben_ma','reverse_fly','hammer','skullcrusher','scott_curl']}]}];
+{name:'Arms / Legs / Push / Pull (6 Days)',days:[
+ {name:'Arms',ex:[['lh_curl',3,8,12],['skullcrusher',3,8,12],['konzentration',3,10,15],['trizeps_kabel',3,10,15],['seitheben_kh',3,12,15],['hammer',2,10,15]]},
+ {name:'Legs',ex:[['waden_einbein',2,15,20],['kniebeuge',3,8,8],['hipthrust',3,8,12],['beinheben',2,10,20]]},
+ {name:'Push A',ex:[['bankdruecken',3,6,8],['dips',3,8,12],['fly_flach',2,10,15],['seitheben_kh',3,12,15],['trizeps_kabel',3,10,15]]},
+ {name:'Pull A',ex:[['latzug',3,8,12],['rudern_lh',3,8,10],['lh_curl',3,8,12],['upright_kh',3,12,15],['schraeg_curl',2,10,15]]},
+ {name:'Push B',ex:[['dips',3,8,12],['kh_schraeg',2,8,10],['fly_schraeg',2,10,15],['seitheben_kh',3,12,15],['overhead_kabel',3,10,15]]},
+ {name:'Pull B',ex:[['pullover',3,12,15],['latzug',3,8,12],['kabel_curl_liegend',3,10,15],['seitheben_kh',3,12,15],['shrugs_kh',2,10,15]]}]},
+{name:'Push / Pull / Legs',days:[{name:'Push',ex:['bankdruecken','kh_schraeg','kabel_fly','seitheben_kh','trizeps_kabel','overhead_kabel']},{name:'Pull',ex:['klimmzug','kabelrudern','facepull','kh_curl','hammer']},{name:'Legs',ex:['kniebeuge','rdl','beincurl_l','beinstrecker','waden_st']}]},
+{name:'Upper / Lower',days:[{name:'Upper A',ex:['bankdruecken','rudern_lh','kh_schraeg','latzug','seitheben_kh','kh_curl','trizeps_kabel']},{name:'Lower A',ex:['kniebeuge','rdl','beinstrecker','beincurl_s','waden_st']},{name:'Upper B',ex:['schraeg_lh','klimmzug','brustpresse','kabelrudern','seitheben_kabel','schraeg_curl','overhead_kabel']},{name:'Lower B',ex:['hackenschmidt','hipthrust','beincurl_l','beinpresse','waden_si']}]},
+{name:'Chest & Arms Focus',days:[{name:'Chest + Arms 1',ex:['bankdruecken','kh_schraeg','butterfly','kh_curl','trizeps_kabel','seitheben_kh']},{name:'Back + Legs',ex:['latzug','kabelrudern','kniebeuge','beincurl_l']},{name:'Chest + Arms 2',ex:['schraeg_lh','dips','kabel_fly','schraeg_curl','overhead_kabel','seitheben_kabel']},{name:'Shoulders + Arms',ex:['seitheben_ma','reverse_fly','hammer','skullcrusher','scott_curl']}]}];
 const PUMP=['Kaum','Mittel','Stark'],EFF=['Leicht','Passend','Hart','Zu viel'],JOINT=['Alles gut','Leichtes Ziehen','Schmerzen'];
 const RECO=['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'];
 
@@ -150,7 +150,7 @@ const pex=x=>typeof x==='string'?{ex:x,sets:null}:x;
 function exInfo(id){
   const st=S.settings||{};const c=(st.custom||[]).find(x=>x.id===id);
   let e;if(c)e={id,n:c.n,m:c.m,t:c.t,r:[c.r[0],c.r[1]],s:c.s};
-  else{const l=LIB.find(x=>x[0]===id);if(!l)return {id,n:id,m:'brust',t:'i',r:[8,12],s:2.5};e={id,n:l[1],m:l[2],t:l[3],r:[l[4],l[5]],s:l[6]};}
+  else{const l=LIB.find(x=>x[0]===id);if(!l)return {id,n:id,m:'brust',t:'i',r:[8,12],s:2.5};e={id,n:l[1],m:l[2],t:l[3],r:[l[4],l[5]],s:l[6],de:l[7]};}
   const o=(st.ov||{})[id];if(o){if(o.r)e.r=[o.r[0],o.r[1]];if(o.s!=null)e.s=o.s;}
   return e;
 }
@@ -317,7 +317,7 @@ function vTrain(){
   });
   const wi=weekInfo(s.date);
   const chips=MUS.map(M=>'<button class="opt'+(S.q==='@'+M.id?' on':'')+'" data-a="mchip" data-m="'+M.id+'">'+esc(M.n)+'</button>').join('');
-  h+='<div class="card"><h3 style="font-size:20px">Übung hinzufügen</h3><input class="n" style="text-align:left;margin-top:8px" id="exsearch" data-free="1" placeholder="Übung suchen, z. B. Seitheben" value="'+esc(S.q.startsWith('@')?'':S.q)+'"><div class="opts">'+chips+'</div><div class="res" id="res"></div></div>';
+  h+='<div class="card"><h3 style="font-size:20px">Übung hinzufügen</h3><input class="n" style="text-align:left;margin-top:8px" id="exsearch" data-free="1" placeholder="Übung suchen, z. B. Lateral Raise" value="'+esc(S.q.startsWith('@')?'':S.q)+'"><div class="opts">'+chips+'</div><div class="res" id="res"></div></div>';
   h+='<div class="row"><button class="btn p" style="flex:1" data-a="finish">Training beenden</button><button class="btn d" data-a="discard">Verwerfen</button></div>';
   if(wi.deload)h='<div class="card sm"><b>Deload:</b> halbe Sätze, leichter, kein Versagen.</div>'+h;
   return h;
@@ -329,7 +329,7 @@ function searchR(){
     const used=new Map();for(const x of sorted())for(const it of x.items||[])used.set(it.ex,x.start||0);
     list.sort((a,b)=>(used.get(b.id)||0)-(used.get(a.id)||0));}
   else{const q=S.q.trim().toLowerCase();if(!q){r.innerHTML='';return}
-    list=allEx().filter(e=>e.n.toLowerCase().includes(q)||MM[e.m].n.toLowerCase().includes(q));}
+    list=allEx().filter(e=>e.n.toLowerCase().includes(q)||(e.de||'').toLowerCase().includes(q)||MM[e.m].n.toLowerCase().includes(q));}
   r.innerHTML=list.slice(0,30).map(e=>{const h0=hist(e.id);const l=h0.length?h0[h0.length-1]:null;return '<button data-a="addex" data-ex="'+esc(e.id)+'"><b>'+esc(e.n)+'</b> <span class="sm mut">'+esc(MM[e.m].n)+(l?' · zuletzt '+fdate(l.s.date):'')+'</span></button>'}).join('')+
    (!S.q.startsWith('@')?'<button data-a="newex"><b>+ Neue Übung „'+esc(S.q.trim())+'“ anlegen</b></button>':'');
 }
