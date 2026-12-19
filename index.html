@@ -18,6 +18,9 @@
 :root{color-scheme:light dark;--bg:light-dark(#f2f2ef,#101113);--card:light-dark(#ffffff,#1a1c20);--ink:light-dark(#15161a,#f0f0ee);--mut:light-dark(#62666e,#9da2aa);--line:light-dark(#e2e2de,#2b2e34);--acc:#e5432d;--acc2:light-dark(#fde6e2,#3a1d18);--ok:light-dark(#1f7a4d,#4cc38a);--band:#15161a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+/* iOS-Home-Bildschirm: Bei kurzen Seiten endet der Bildschirmbereich sonst vor dem unteren Rand, und unter der Navigation bleibt eine Lücke */
+html{min-height:calc(100% + env(safe-area-inset-top))}
+body{min-height:100vh}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
 button,input,select{font:inherit;color:inherit}
@@ -131,7 +134,7 @@ const TPL=[
 const PUMP=['Kaum','Mittel','Stark'],EFF=['Leicht','Passend','Hart','Zu viel'],JOINT=['Alles gut','Leichtes Ziehen','Schmerzen'];
 const RECO=['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'];
 
-const APP_VERSION='1.4';
+const APP_VERSION='1.5';
 const S={settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
