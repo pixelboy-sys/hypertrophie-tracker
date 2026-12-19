@@ -139,7 +139,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='1.7';
+const APP_VERSION='1.8';
 const S={lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -372,6 +372,7 @@ function vProg(){
     h+='<div class="card"><div class="row sp"><h3 style="font-size:22px">'+esc(p.name)+'</h3>'+(on?'<span class="tag">'+L('Aktiv','Active')+'</span>':'<button class="btn s" data-a="actprog" data-id="'+esc(p.id)+'">'+L('Aktivieren','Activate')+'</button>')+'</div>'+
     '<div class="sm mut">'+p.days.length+' '+L('Tage · nächster: ','days · next: ')+esc(p.days[(p.next||0)%Math.max(1,p.days.length)]?.name||'–')+'</div>'+
     '<div class="row" style="margin-top:8px"><button class="btn s" data-a="editprog" data-id="'+esc(p.id)+'">'+L('Bearbeiten','Edit')+'</button>'+(on?'<button class="btn s" data-a="actprog" data-id="">'+L('Deaktivieren','Deactivate')+'</button>':'')+'<button class="btn s d" data-a="delprog" data-id="'+esc(p.id)+'">'+L('Löschen','Delete')+'</button></div></div>';}
+  h+='<div class="card"><b>'+L('Programm erstellen lassen','Build a program for me')+'</b><p class="sm mut" style="margin:4px 0 8px">'+L('Ein paar Fragen zu Tagen, Zeit, Ausstattung und Lieblingsübungen. Daraus baut die App ein Programm, das du danach frei anpassen kannst.','A few questions about days, time, equipment and favourite exercises. The app builds a program from it that you can adjust freely.')+'</p><button class="btn p w" data-a="genopen">'+L('Fragebogen starten','Start questionnaire')+'</button></div>';
   h+='<h2 class="h2">'+L('Vorlagen','Templates')+'</h2>'+TPL.map((t,i)=>'<div class="card"><div class="row sp"><b>'+esc(t.name)+'</b><button class="btn s" data-a="usetpl" data-i="'+i+'">'+L('Übernehmen','Use')+'</button></div><div class="sm mut">'+t.days.map(d=>esc(d.name)).join(' · ')+(t.days[0].ex.some(x=>Array.isArray(x))?'<br>'+L('Übernimmt auch Sätze und Wiederholungsbereiche.','Also sets the sets and rep ranges.'):'')+'</div></div>').join('')+
   '<div class="card sm mut">'+L('Die Satzzahl pro Übung kommt nicht fest aus dem Programm, sondern aus deinem Wochenziel pro Muskel. Das Wochenziel wächst mit deinem Feedback.','The number of sets per exercise is not fixed by the program but comes from your weekly target per muscle. The weekly target grows with your feedback.')+'</div>';
   return h;
@@ -426,12 +427,131 @@ function newExSheet(){
 function confirmSheet(){return '<h2>'+esc(S.sheet.title)+'</h2><p>'+esc(S.sheet.text)+'</p><button class="btn p w" data-a="cok">'+esc(S.sheet.ok||L('Ja','Yes'))+'</button><button class="btn w" style="margin-top:8px" data-a="close">'+L('Abbrechen','Cancel')+'</button>'}
 function sheetR(){
   const o=$('ovl');const sh=S.sheet;if(!sh){o.innerHTML='';return}
-  const key=sh.type+':'+(sh.id||sh.ex||'');const old=o.querySelector('.sh');const top=old&&old.dataset.key===key?old.scrollTop:0;
-  const inner=sh.type==='ex'?exSheet(sh.ex):sh.type==='fb'?fbSheet():sh.type==='prog'?progSheet(sh.id):sh.type==='newex'?newExSheet():confirmSheet();
+  const key=sh.type+':'+(sh.id||sh.ex||(sh.type==='gen'?S.gen.step:''));const old=o.querySelector('.sh');const top=old&&old.dataset.key===key?old.scrollTop:0;
+  const inner=sh.type==='gen'?genSheet():sh.type==='ex'?exSheet(sh.ex):sh.type==='fb'?fbSheet():sh.type==='prog'?progSheet(sh.id):sh.type==='newex'?newExSheet():confirmSheet();
   o.innerHTML='<div class="ov" data-a="ovbg"><div class="sh" role="dialog" aria-modal="true" data-key="'+esc(key)+'">'+inner+'</div></div>';
   o.querySelector('.sh').scrollTop=top;
 }
 function ask(title,text,ok,fn){S.sheet={type:'confirm',title,text,ok,fn};sheetR()}
+
+
+/* ---------- Programm-Generator ---------- */
+// Geräte, die eine Übung braucht (leer = ohne Geräte). Eigene Übungen haben keine Angabe und gelten als verfügbar.
+const EQ={bankdruecken:['lh','bank','rack'],schraeg_lh:['lh','bank','rack'],kh_bank:['kh','bank'],kh_schraeg:['kh','bank'],brustpresse:['ma'],dips:['dip'],
+ butterfly:['ma'],kabel_fly:['cc'],fly_flach:['kh','bank'],fly_schraeg:['kh','bank'],klimmzug:['klz'],latzug:['ko'],rudern_lh:['lh'],rudern_kh:['kh','bank'],
+ kabelrudern:['ku'],pullover:['ko'],seitheben_kh:['kh'],seitheben_kabel:['ku'],seitheben_ma:['ma'],upright_sz:['lh'],upright_kabel:['ku'],upright_kh:['kh'],
+ schulterdr_kh:['kh','bank'],schulterdr_lh:['lh','rack'],reverse_fly:['kh'],facepull:['ko'],reverse_bf:['ma'],lh_curl:['lh'],sz_curl:['lh'],kh_curl:['kh'],
+ hammer:['kh'],schraeg_curl:['kh','bank'],kabel_curl:['ku'],scott_curl:['ma'],konzentration:['kh','bank'],kabel_curl_liegend:['ko','bank'],
+ trizeps_kabel:['ko'],overhead_kabel:['ko'],skullcrusher:['lh','bank'],enges_bank:['lh','bank','rack'],kniebeuge:['lh','rack'],hackenschmidt:['ma'],
+ beinpresse:['ma'],beinstrecker:['ma'],bulgarian:['kh','bank'],rdl:['lh'],beincurl_l:['ma'],beincurl_s:['ma'],hipthrust:['lh','bank'],waden_st:['ma'],
+ waden_si:['ma'],waden_einbein:[],kabelcrunch:['ko'],beinheben:['klz'],abwheel:[],shrugs_kh:['kh']};
+const EQL=()=>[['lh',L('Langhantel (auch SZ-Stange)','Barbell (incl. EZ bar)')],['rack',L('Rack oder Ständer für Kniebeugen und Bankdrücken','Rack or stands for squats and bench press')],
+ ['kh',L('Kurzhanteln','Dumbbells')],['bank',L('Verstellbare Bank (flach und schräg)','Adjustable bench (flat and incline)')],['ko',L('Kabelzug oben','Cable, high pulley')],
+ ['ku',L('Kabelzug unten','Cable, low pulley')],['cc',L('Kabelturm mit zwei Seiten (Cable-Crossover)','Two-sided cable tower (crossover)')],
+ ['ma',L('Maschinen (Beinpresse, Beincurl, Butterfly …)','Machines (leg press, leg curl, pec deck …)')],['klz',L('Klimmzugstange','Pull-up bar')],['dip',L('Dip-Station','Dip station')]];
+// Bevorzugte Reihenfolge pro Muskel: zuerst die bewährten Übungen
+const RANK={brust:['bankdruecken','kh_schraeg','kh_bank','schraeg_lh','dips','brustpresse','kabel_fly','butterfly','fly_flach','fly_schraeg'],
+ ruecken:['latzug','kabelrudern','klimmzug','rudern_kh','rudern_lh','pullover'],seite:['seitheben_kh','seitheben_kabel','seitheben_ma','upright_kh','upright_kabel','upright_sz'],
+ vorne:['schulterdr_kh','schulterdr_lh'],hinten:['facepull','reverse_bf','reverse_fly'],
+ bizeps:['kh_curl','schraeg_curl','lh_curl','hammer','kabel_curl','scott_curl','sz_curl','konzentration','kabel_curl_liegend'],
+ trizeps:['trizeps_kabel','overhead_kabel','skullcrusher','enges_bank'],quad:['kniebeuge','beinpresse','hackenschmidt','bulgarian','beinstrecker'],
+ beuger:['rdl','beincurl_l','beincurl_s'],gesaess:['hipthrust'],waden:['waden_st','waden_si','waden_einbein'],bauch:['kabelcrunch','beinheben','abwheel'],nacken:['shrugs_kh']};
+// Start-Wochensätze für Fortgeschrittene, angelehnt an die üblichen Richtwerte für das Minimum mit Wachstum
+const GV={brust:10,ruecken:10,seite:8,hinten:6,vorne:4,bizeps:8,trizeps:6,quad:8,beuger:6,gesaess:4,waden:6,bauch:4,nacken:4};
+// Reihenfolge im Training: große Muskeln zuerst
+const BIG=['quad','ruecken','brust','beuger','gesaess','vorne','seite','hinten','trizeps','bizeps','waden','bauch','nacken'];
+const UPPER=['brust','ruecken','seite','hinten','vorne','bizeps','trizeps','nacken'],LOWER=['quad','beuger','gesaess','waden','bauch'];
+const PUSH=['brust','vorne','seite','trizeps'],PULL=['ruecken','hinten','bizeps','nacken'],ARMS=['bizeps','trizeps','seite','hinten'];
+const SESS={30:10,45:14,60:18,75:22,90:26};
+const GSTEPS=['exp','days','dur','split','eq','mus','focus','likes','sum'];
+function genNew(){return {step:0,exp:'mid',days:4,dur:60,split:'auto',arms:false,eq:Object.fromEntries(EQL().map(x=>[x[0],true])),
+  mus:Object.fromEntries(MUS.map(M=>[M.id,!['vorne','gesaess','nacken'].includes(M.id)])),focus:[],likes:{}}}
+function genAvail(id,g){const need=EQ[id];if(!need)return true;return need.every(k=>g.eq[k])}
+function genRanked(m,g){
+  const ids=[...(RANK[m]||[]),...((S.settings.custom||[]).filter(c=>c.m===m).map(c=>c.id))].filter(id=>genAvail(id,g)&&g.likes[id]!==-1);
+  return [...ids.filter(id=>g.likes[id]===1),...ids.filter(id=>g.likes[id]!==1)];
+}
+function genDays(g){
+  const lab={gk:L('Ganzkörper','Full body'),u:L('Oberkörper','Upper'),l:L('Beine','Legs'),push:'Push',pull:'Pull',arms:L('Arme & Schultern','Arms & delts')};
+  const n=g.arms&&g.days>=4?g.days-1:g.days;let sp=g.split;
+  if(sp==='auto')sp=n<=3?'gk':n===4?'ul':'ppl';
+  let keys=[];
+  if(sp==='gk')keys=Array(n).fill('gk');
+  else if(sp==='ul')for(let i=0;i<n;i++)keys.push(i%2?'l':'u');
+  else{const c=['push','pull','l'];for(let i=0;i<n;i++)keys.push(c[i%3]);if(g.split==='auto'&&n===5)keys=['push','pull','l','u','l']}
+  if(g.arms&&g.days>=4)keys.push('arms');
+  const mus={gk:MUS.map(M=>M.id),u:UPPER,l:LOWER,push:PUSH,pull:PULL,arms:ARMS};
+  return keys.map(k=>({label:lab[k],mus:mus[k].filter(m=>g.mus[m])}));
+}
+function genPlan(g){
+  const mul={beg:.75,mid:1,adv:1.2}[g.exp];const per=SESS[g.dur];const days=genDays(g);
+  const want=MUS.map(M=>M.id).filter(m=>g.mus[m]&&genRanked(m,g).length&&days.some(d=>d.mus.includes(m)));
+  const T={};for(const m of want){let t=Math.round(GV[m]*mul);if(g.focus.includes(m))t=Math.max(t+4,Math.round(t*1.5));T[m]=Math.max(2,t)}
+  // Passt die Woche nicht in die verfügbare Zeit, werden zuerst die Nicht-Fokus-Muskeln gekürzt
+  const budget=per*days.length;const sum=ms=>ms.reduce((a,m)=>a+T[m],0);
+  const foc=want.filter(m=>g.focus.includes(m)),rest=want.filter(m=>!g.focus.includes(m));
+  if(sum(want)>budget){const f=Math.max(0,(budget-sum(foc))/Math.max(1,sum(rest)));for(const m of rest)T[m]=Math.max(3,Math.round(T[m]*f))}
+  if(sum(want)>budget){const f=budget/sum(want);for(const m of want)T[m]=Math.max(2,Math.round(T[m]*f))}
+  const out=days.map(d=>({label:d.label,items:[]}));const occ={};const load=days.map(()=>0);
+  // Muskeln mit vielen Sätzen zuerst verteilen; jeder Trainingstag bekommt mindestens 2 Sätze pro Muskel,
+  // deshalb wird ein Muskel mit wenig Wochensätzen nur an so vielen Tagen trainiert, wie es dafür reicht.
+  for(const m of [...want].sort((x,y)=>T[y]-T[x])){
+    const cand=days.map((d,i)=>d.mus.includes(m)?i:-1).filter(i=>i>=0);
+    const f=Math.min(cand.length,Math.max(1,Math.floor(T[m]/2)));
+    const di=[];while(di.length<f){const free=cand.filter(i=>!di.includes(i));di.push(free.reduce((a,i)=>load[i]<load[a]?i:a,free[0]))}
+    di.sort((x,y)=>x-y);
+    const base=Math.floor(T[m]/di.length),extra=T[m]%di.length;
+    di.forEach((i,k)=>{let s=Math.max(2,base+(k<extra?1:0));
+      let n=s<=4?1:s<=8?2:3;if(g.exp==='beg')n=Math.min(n,2);
+      const r=genRanked(m,g);n=Math.min(n,r.length);
+      const o=occ[m]||0;occ[m]=o+1;
+      for(let j=0;j<n;j++){const ex=r[(o*n+j)%r.length];const sets=Math.floor(s/n)+(j<s%n?1:0);
+        if(!out[i].items.some(x=>x.ex===ex)){out[i].items.push({ex,m,sets:Math.max(2,sets)});load[i]+=Math.max(2,sets)}}
+    });
+  }
+  for(const d of out){
+    d.items.sort((a,b)=>(g.focus.includes(b.m)-g.focus.includes(a.m))||((exInfo(a.ex).t==='c'?0:1)-(exInfo(b.ex).t==='c'?0:1))||(BIG.indexOf(a.m)-BIG.indexOf(b.m)));
+    let tot=d.items.reduce((a,x)=>a+x.sets,0);
+    // Zu langes Training kürzen: erst Nicht-Fokus-Übungen bis auf 2 Sätze, dann Fokus-Übungen bis auf 3 Sätze, jeweils von hinten
+    for(let k=d.items.length-1;tot>per&&k>=0;k--){const x=d.items[k];if(g.focus.includes(x.m))continue;while(x.sets>2&&tot>per){x.sets--;tot--}}
+    for(let k=d.items.length-1;tot>per&&k>=0;k--){const x=d.items[k];while(x.sets>3&&tot>per){x.sets--;tot--}}
+  }
+  return {days:out,T,missing:MUS.map(M=>M.id).filter(m=>g.mus[m]&&!want.includes(m))};
+}
+function genSheet(){
+  const g=S.gen;const st=GSTEPS[g.step];
+  const opt=(k,v,t,sub)=>'<button class="opt'+(g[k]===v?' on':'')+'" style="display:block;width:100%;text-align:left;margin-top:6px" data-a="gset" data-k="'+k+'" data-v="'+v+'"><b>'+t+'</b>'+(sub?'<div class="sm" style="opacity:.8">'+sub+'</div>':'')+'</button>';
+  const chk=(on,a,attrs,t)=>'<button class="opt'+(on?' on':'')+'" style="display:block;width:100%;text-align:left;margin-top:6px" data-a="'+a+'" '+attrs+'>'+(on?'✓ ':'')+t+'</button>';
+  let b='<div class="sm mut">'+L('Programm erstellen · Schritt ','Create program · step ')+(g.step+1)+L(' von ',' of ')+GSTEPS.length+'</div>';
+  if(st==='exp')b+='<h2>'+L('Wie lange trainierst du schon?','How long have you been training?')+'</h2>'+opt('exp','beg',L('Anfänger','Beginner'),L('Weniger als 1 Jahr regelmäßig. Weniger Sätze, wenige Übungen pro Muskel.','Less than 1 year of regular training. Fewer sets, few exercises per muscle.'))+
+    opt('exp','mid',L('Fortgeschritten','Intermediate'),L('1 bis 3 Jahre regelmäßig.','1 to 3 years of regular training.'))+opt('exp','adv',L('Erfahren','Advanced'),L('Mehr als 3 Jahre. Etwas mehr Volumen zum Start.','More than 3 years. A bit more volume to start.'));
+  if(st==='days')b+='<h2>'+L('Wie oft pro Woche willst du trainieren?','How many days per week do you want to train?')+'</h2><div class="opts">'+[2,3,4,5,6].map(n=>'<button class="opt'+(g.days===n?' on':'')+'" style="min-width:52px" data-a="gset" data-k="days" data-v="'+n+'">'+n+'</button>').join('')+'</div>';
+  if(st==='dur')b+='<h2>'+L('Wie lange darf ein Training dauern?','How long can one workout take?')+'</h2><p class="sm mut">'+L('Gerechnet mit etwa 3 Minuten pro harten Satz inklusive Pause.','Calculated with about 3 minutes per hard set including rest.')+'</p>'+
+    [30,45,60,75,90].map(n=>opt('dur',n,n+' '+L('Minuten','minutes'),L('bis zu ','up to ')+SESS[n]+' '+L('Sätze','sets'))).join('');
+  if(st==='split'){b+='<h2>'+L('Wie willst du die Muskeln aufteilen?','How do you want to split the muscles?')+'</h2>'+
+    opt('split','auto',L('Automatisch (empfohlen)','Automatic (recommended)'),L('Die App wählt passend zu deinen Tagen: 2–3 Tage Ganzkörper, 4 Tage Oberkörper und Beine getrennt, 5–6 Tage Push / Pull / Beine.','The app picks what fits your days: 2–3 days full body, 4 days upper and legs split, 5–6 days push / pull / legs.'))+
+    opt('split','gk',L('Ganzkörper','Full body'),L('Jedes Training trainiert alle Muskeln.','Every workout trains all muscles.'))+
+    opt('split','ul',L('Oberkörper und Beine getrennt','Upper body and legs split'),L('Abwechselnd ein Oberkörper-Tag und ein Bein-Tag.','Alternating an upper body day and a leg day.'))+
+    opt('split','ppl','Push / Pull / '+L('Beine','Legs'),L('Drücken (Brust, Schulter, Trizeps), Ziehen (Rücken, Bizeps) und Beine an getrennten Tagen.','Pushing (chest, delts, triceps), pulling (back, biceps) and legs on separate days.'));
+    if(g.days>=4)b+='<h3 style="font-size:20px;margin-top:14px">'+L('Extra-Tag für Arme?','Extra day for arms?')+'</h3>'+chk(g.arms,'gtog','data-k="arms"',L('Ja, einen Tag nur für Arme und Schultern','Yes, one day just for arms and delts'));}
+  if(st==='eq')b+='<h2>'+L('Was hast du zur Verfügung?','What equipment do you have?')+'</h2><p class="sm mut">'+L('Übungen, für die etwas fehlt, kommen nicht ins Programm.','Exercises that need something you lack are left out.')+'</p>'+EQL().map(([k,t])=>chk(g.eq[k],'gtog','data-k="eq" data-v="'+k+'"',t)).join('');
+  if(st==='mus')b+='<h2>'+L('Welche Muskeln willst du direkt trainieren?','Which muscles do you want to train directly?')+'</h2><p class="sm mut">'+L('Vordere Schulter und Gesäß werden durch Drücken und Beinübungen schon gut mittrainiert und sind deshalb aus.','Front delts and glutes already get a lot of work from pressing and leg exercises, so they are off by default.')+'</p>'+MUS.map(M=>chk(g.mus[M.id],'gtog','data-k="mus" data-v="'+M.id+'"',esc(mn(M.id)))).join('');
+  if(st==='focus')b+='<h2>'+L('Fokus-Muskeln (optional)','Focus muscles (optional)')+'</h2><p class="sm mut">'+L('Bis zu 3 Muskeln bekommen mehr Sätze und kommen im Training zuerst dran. Das gilt nur für das erstellte Programm.','Up to 3 muscles get more sets and come first in the workout. This only affects the created program.')+'</p>'+
+    MUS.filter(M=>g.mus[M.id]).map(M=>chk(g.focus.includes(M.id),'gtog','data-k="focus" data-v="'+M.id+'"',esc(mn(M.id)))).join('');
+  if(st==='likes')b+='<h2>'+L('Welche Übungen magst du?','Which exercises do you like?')+'</h2><p class="sm mut">'+L('Tippe eine Übung an: 👍 kommt bevorzugt rein, 👎 kommt nie rein, ohne Zeichen entscheidet die App.','Tap an exercise: 👍 is preferred, 👎 is never used, no mark lets the app decide.')+'</p>'+
+    MUS.filter(M=>g.mus[M.id]).map(M=>{const ids=[...(RANK[M.id]||[]),...((S.settings.custom||[]).filter(c=>c.m===M.id).map(c=>c.id))].filter(id=>genAvail(id,g));if(!ids.length)return '';
+      return '<h3 style="font-size:18px;margin-top:12px">'+esc(mn(M.id))+'</h3><div class="opts">'+ids.map(id=>{const v=g.likes[id]||0;return '<button class="opt'+(v===1?' on':'')+'" data-a="glike" data-ex="'+esc(id)+'">'+(v===1?'👍 ':v===-1?'👎 ':'')+esc(exInfo(id).n)+'</button>'}).join('')+'</div>'}).join('');
+  if(st==='sum'){const pl=genPlan(g);
+    b+='<h2>'+L('Dein Programm','Your program')+'</h2>'+pl.days.map((d,i)=>{const n=d.items.reduce((a,x)=>a+x.sets,0);
+      return '<div class="card"><div class="row sp"><b>'+L('Tag ','Day ')+(i+1)+' · '+esc(d.label)+'</b><span class="sm mut">'+n+' '+L('Sätze','sets')+' · ~'+(n*3)+' min</span></div>'+
+        d.items.map(x=>'<div class="sm">'+x.sets+' × '+esc(exInfo(x.ex).n)+' <span class="mut">('+esc(mn(x.m))+')</span></div>').join('')+'</div>'}).join('')+
+      '<p class="sm mut">'+L('Sätze pro Woche: ','Sets per week: ')+Object.entries(pl.T).map(([m,t])=>esc(mn(m))+' '+t).join(' · ')+'</p>'+
+      (pl.missing.length?'<p class="sm" style="color:var(--acc)">'+L('Keine passende Übung mit deiner Ausstattung für: ','No exercise fits your equipment for: ')+pl.missing.map(m=>esc(mn(m))).join(', ')+'</p>':'')+
+      '<p class="sm mut">'+L('Wie immer gilt: Woche 1 misst, danach passt dein Feedback die Sätze an.','As always: week 1 measures, then your feedback adjusts the sets.')+'</p>';}
+  b+='<div class="row" style="margin-top:14px">'+(g.step>0?'<button class="btn" data-a="gback">'+L('Zurück','Back')+'</button>':'<button class="btn" data-a="close">'+L('Abbrechen','Cancel')+'</button>')+
+    (st==='sum'?'<button class="btn p" style="flex:1" data-a="gcreate">'+L('Programm erstellen','Create program')+'</button>':'<button class="btn p" style="flex:1" data-a="gnext">'+L('Weiter','Next')+'</button>')+'</div>';
+  return b;
+}
 
 /* ---------- Aktionen ---------- */
 function newSession(prog,day){
@@ -491,6 +611,19 @@ const A={
   close:()=>{S.sheet=null;sheetR()},
   ovbg:(d,ev)=>{if(ev.target.classList.contains('ov')){S.sheet=null;sheetR()}},
   cok:()=>{const f=S.sheet.fn;S.sheet=null;f();sheetR()},
+  genopen:()=>{S.gen=genNew();S.sheet={type:'gen'};sheetR()},
+  gset:d=>{const g=S.gen;g[d.k]=['days','dur'].includes(d.k)?+d.v:d.v;if(d.k==='days'&&g.days<4)g.arms=false;sheetR()},
+  gtog:d=>{const g=S.gen;
+    if(d.k==='arms')g.arms=!g.arms;
+    else if(d.k==='focus'){const i=g.focus.indexOf(d.v);if(i>=0)g.focus.splice(i,1);else if(g.focus.length<3)g.focus.push(d.v);else toast(L('Höchstens 3 Fokus-Muskeln.','At most 3 focus muscles.'))}
+    else{g[d.k][d.v]=!g[d.k][d.v];if(d.k==='mus'&&!g.mus[d.v])g.focus=g.focus.filter(m=>m!==d.v)}
+    sheetR()},
+  glike:d=>{const g=S.gen;const v=g.likes[d.ex]||0;g.likes[d.ex]=v===0?1:v===1?-1:0;sheetR()},
+  gnext:()=>{const g=S.gen;if(GSTEPS[g.step]==='mus'&&!MUS.some(M=>g.mus[M.id])){toast(L('Wähle mindestens einen Muskel.','Pick at least one muscle.'));return}g.step++;sheetR()},
+  gback:()=>{S.gen.step--;sheetR()},
+  gcreate:()=>{const g=S.gen;const pl=genPlan(g);
+    const p={id:uidg(),name:L('Mein Programm (','My program (')+pl.days.length+L(' Tage)',' days)'),days:pl.days.map((d,i)=>({name:L('Tag ','Day ')+(i+1)+' · '+d.label,ex:d.items.map(x=>({ex:x.ex,sets:x.sets}))})),next:0};
+    S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.gen=null;S.sheet={type:'prog',id:p.id};render()},
   usetpl:d=>{const t=TPL[+d.i];
     const days=t.days.map(dd=>({name:dd.name,ex:dd.ex.map(x=>{if(typeof x==='string')return {ex:x,sets:null};
       const [ex,sets,lo,hi]=x;S.settings.ov[ex]={...(S.settings.ov[ex]||{}),r:[lo,hi]};return {ex,sets}})}));
