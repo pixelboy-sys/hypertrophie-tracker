@@ -85,6 +85,25 @@ nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
 .hb span{width:86px;flex:none;color:var(--mut)}
 .hb .bar{height:14px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;font-size:15px;max-width:90vw}
+/* Fortschritt */
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--line);border-radius:12px;padding:4px;margin-bottom:12px}
+.seg button{min-height:40px;border:0;border-radius:9px;background:none;font-weight:600;font-size:14px;padding:4px 2px}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:left;min-height:44px}
+.tile .v{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:26px;font-weight:700;line-height:1.1}
+.up{color:var(--ok)}.dn{color:var(--acc)}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pgrid button{padding:0;border:0;border-radius:8px;overflow:hidden;aspect-ratio:3/4;background:var(--line);position:relative}
+.pgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.pgrid span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;border-radius:5px;padding:1px 5px}
+.pv{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.pv .sc{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.pv .sc>div{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center}
+.pv img{max-width:100%;max-height:100%;object-fit:contain}
+.pv .bar2{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;color:#fff}
+.pv .bar2 button{min-height:44px;min-width:44px;border-radius:10px;border:1px solid #444;background:#1a1a1a;color:#fff;font-weight:600;padding:6px 12px}
+.chart{width:100%;height:auto;display:block}
 .upd{position:fixed;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:15;background:var(--acc);color:#fff;border:0;border-radius:12px;min-height:48px;font-weight:700;font-size:16px;padding:10px 14px}
 .hero{font-size:15px}
 </style>
@@ -92,6 +111,7 @@ nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
 <main id="app"><div class="card mut">Daten werden geladen …</div></main>
 <nav><div class="in" id="nav"></div></nav>
 <div id="ovl"></div>
+<div id="pvw"></div>
 <script>
 {
 const MUS=[
@@ -142,8 +162,8 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='2.2';
-const S={lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
+const APP_VERSION='2.3';
+const S={ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -232,12 +252,13 @@ function replan(s){
 }
 
 /* ---------- Speichern (IndexedDB auf diesem Gerät) ---------- */
-function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('hypertrophie-tracker',1);
-  r.onupgradeneeded=()=>{const d=r.result;for(const n of ['kv','sessions','programs'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('hypertrophie-tracker',2);
+  r.onupgradeneeded=()=>{const d=r.result;for(const n of ['kv','sessions','programs','measures','photos'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function tx(store,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(store,mode);const r=fn(t.objectStore(store));
   t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
-function persist(store,key,val){tx(store,'readwrite',os=>os.put(JSON.parse(JSON.stringify(val)),key)).catch(e=>toast(L('Speichern fehlgeschlagen','Saving failed')+' ('+((e&&e.name)||'Error')+').'))}
+// Fotos enthalten ein Blob (das Bild) und werden ohne JSON-Kopie gespeichert, sonst ginge das Bild verloren
+function persist(store,key,val){tx(store,'readwrite',os=>os.put(store==='photos'?val:JSON.parse(JSON.stringify(val)),key)).catch(e=>toast(L('Speichern fehlgeschlagen','Saving failed')+' ('+((e&&e.name)||'Error')+').'))}
 function removeRec(store,key){tx(store,'readwrite',os=>os.delete(key)).catch(e=>toast(L('Löschen fehlgeschlagen.','Deleting failed.')))}
 function saveSettings(){persist('kv','settings',S.settings)}
 function saveSess(s){persist('sessions',s.id,s)}
@@ -254,7 +275,7 @@ function header(){
   $('wk').innerHTML=wi.over?L('<b>Mesozyklus vorbei</b> · neuen starten','<b>Mesocycle finished</b> · start a new one'):wi.deload?L('<b>Deload-Woche</b> · Woche '+wi.w+' von '+(wi.N+1),'<b>Deload week</b> · week '+wi.w+' of '+(wi.N+1)):L('Mesozyklus · <b>Woche '+wi.w+' von '+wi.N+'</b> + Deload','Mesocycle · <b>Week '+wi.w+' of '+wi.N+'</b> + deload');
   $('rirb').hidden=false;$('rirb').textContent=L('Ziel: ','Target: ')+(wi.deload||wi.over?'4+':rirFor(wi))+' RIR';
 }
-function navR(){const t=[['home',L('Heute','Today')],['train',L('Training','Workout')],['hist',L('Verlauf','History')],['prog',L('Programme','Programs')],['more',L('Mehr','More')]];$('nav').innerHTML=t.map(([k,l])=>'<button data-a="view" data-v="'+k+'" class="'+(S.view===k?'on':'')+'">'+l+(k==='train'&&active()?' •':'')+'</button>').join('')}
+function navR(){const t=[['home',L('Heute','Today')],['train',L('Training','Workout')],['hist',L('Fortschritt','Progress')],['prog',L('Programme','Programs')],['more',L('Mehr','More')]];$('nav').innerHTML=t.map(([k,l])=>'<button data-a="view" data-v="'+k+'" class="'+(S.view===k?'on':'')+'">'+l+(k==='train'&&active()?' •':'')+'</button>').join('')}
 function render(){
   document.documentElement.lang=S.lang;header();navR();const app=$('app');
   if(S.err==='nodb'){app.innerHTML='<div class="card"><h2 class="h2">'+L('Speicher nicht verfügbar','Storage not available')+'</h2><p>'+L('Dieser Browser erlaubt keinen lokalen Speicher, zum Beispiel im privaten Modus. Öffne die App normal oder vom Home-Bildschirm.','This browser does not allow local storage, for example in private mode. Open the app normally or from the home screen.')+'</p></div>';return}
@@ -364,14 +385,124 @@ function exChips(q,act,attrs){return '<div class="opts">'+MUS.map(M=>'<button cl
 function searchR(){const r=$('res');if(!r||!active())return;r.innerHTML=exResults(S.q,'addex','newex','')}
 function pickR(){const r=$('pkres');if(!r||!S.pick)return;r.innerHTML=exResults(S.pick.q,'paddex','newexp','data-di="'+S.pick.di+'"')||'<p class="sm mut" style="margin:8px 0 0">'+L('Suche eine Übung oder tippe auf einen Muskel.','Search for an exercise or tap a muscle.')+'</p>'}
 
-function vHist(){
+function vLog(){
   const ss=sorted().filter(s=>s.status==='fertig').reverse();
   if(!ss.length)return '<div class="card mut">'+L('Noch keine abgeschlossenen Trainings.','No finished workouts yet.')+'</div>';
-  return '<h2 class="h2">'+L('Verlauf','History')+'</h2>'+ss.slice(0,120).map(s=>{const wi=weekInfo(s.date);const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
+  return ss.slice(0,120).map(s=>{const wi=weekInfo(s.date);const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
     return '<div class="card"><div class="row sp"><b>'+fdate(s.date)+'</b><span class="sm mut">'+(p?esc(p.days[s.day]?.name||''):L('Frei','Free'))+' · '+L('Woche ','Week ')+wi.w+'</span></div>'+
     (s.items||[]).map(it=>'<div class="sm"><button class="btn s" style="border:0;padding:2px 0;min-height:32px;background:none;text-decoration:underline" data-a="exsheet" data-ex="'+esc(it.ex)+'">'+esc(exInfo(it.ex).n)+'</button>: '+it.sets.map(x=>fk(x.w)+'×'+x.r).join(', ')+'</div>').join('')+
     '<div class="row" style="margin-top:6px"><button class="btn s d" data-a="delsess" data-id="'+esc(s.id)+'">'+L('Training löschen','Delete workout')+'</button></div></div>'}).join('');
 }
+/* ---------- Fortschritt: Kraft, Körper, Fotos ---------- */
+// Körpermaße: id, deutsch, englisch, Einheit
+const MEAS=()=>[[L('Allgemein','General'),[['weight',L('Gewicht','Weight'),'kg'],['bf',L('Körperfett','Body fat'),'%']]],
+ [L('Oberkörper','Upper body'),[['neck',L('Nacken','Neck'),'cm'],['shoulders',L('Schultern','Shoulders'),'cm'],['chest',L('Brust','Chest'),'cm'],['waist',L('Taille','Waist'),'cm'],['belly',L('Bauch (Nabelhöhe)','Belly (navel height)'),'cm']]],
+ [L('Arme','Arms'),[['bic_l',L('Bizeps links','Biceps left'),'cm'],['bic_r',L('Bizeps rechts','Biceps right'),'cm'],['fa_l',L('Unterarm links','Forearm left'),'cm'],['fa_r',L('Unterarm rechts','Forearm right'),'cm']]],
+ [L('Unterkörper','Lower body'),[['hip',L('Hüfte','Hips'),'cm'],['glutes',L('Po','Glutes'),'cm'],['thigh_l',L('Oberschenkel links','Thigh left'),'cm'],['thigh_r',L('Oberschenkel rechts','Thigh right'),'cm'],['calf_l',L('Wade links','Calf left'),'cm'],['calf_r',L('Wade rechts','Calf right'),'cm']]]];
+const measInfo=k=>MEAS().flatMap(g=>g[1]).find(x=>x[0]===k);
+const POSES=()=>[['front',L('Vorne','Front')],['side',L('Seite','Side')],['back',L('Hinten','Back')]];
+const purl={};const photoUrl=ph=>purl[ph.id]||(purl[ph.id]=URL.createObjectURL(ph.blob));
+function measSeries(k){return [...S.measures].filter(m=>m.v&&m.v[k]!=null).sort((a,b)=>a.date<b.date?-1:1).map(m=>({d:m.date,v:m.v[k]}))}
+function exSeries(id){return hist(id).map(x=>({d:x.s.date,v:Math.round(e1(topSet(x.it),x.it.rirT)*10)/10}))}
+function spark(pts){if(pts.length<2)return '';const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),r=mx-mn||1;
+  return '<svg viewBox="0 0 100 28" class="chart" style="height:28px" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke" points="'+pts.map((p,i)=>(i/(pts.length-1)*100).toFixed(1)+','+(26-(p.v-mn)/r*24).toFixed(1)).join(' ')+'"/></svg>'}
+// Kraft: mehr ist besser (grün/rot). Körpermaße: ob mehr oder weniger gut ist, hängt vom Ziel ab, daher neutral.
+function chg(pts,unit,neutral){if(pts.length<2)return '';const d=Math.round((pts[pts.length-1].v-pts[0].v)*10)/10;return '<span class="'+(neutral?'':d>0?'up':d<0?'dn':'mut')+'">'+(d>0?'+':'')+fk(d)+' '+unit+'</span>'}
+// Großer Graph: Datum auf der x-Achse; Tage mit Fotos bekommen unten einen Punkt, der das Foto öffnet
+function bigChart(pts,unit,withPhotos){
+  if(!pts.length)return '<p class="mut">'+L('Noch keine Daten.','No data yet.')+'</p>';
+  const W=340,H=190,l=40,r=10,t=12,b=34;const t0=+pd(pts[0].d),t1=+pd(pts[pts.length-1].d),span=t1-t0||1;
+  const vs=pts.map(p=>p.v);let mn=Math.min(...vs),mx=Math.max(...vs);if(mn===mx){mn-=1;mx+=1}const pad=(mx-mn)*.1;mn-=pad;mx+=pad;
+  const X=d=>pts.length===1?l+(W-l-r)/2:l+(+pd(d)-t0)/span*(W-l-r),Y=v=>t+(1-(v-mn)/(mx-mn))*(H-t-b);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" class="chart" role="img" aria-label="'+L('Verlauf','Trend')+'">';
+  for(let i=0;i<=3;i++){const v=mn+(mx-mn)*i/3,y=Y(v);s+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+y+'" y2="'+y+'" stroke="var(--line)"/><text x="'+(l-4)+'" y="'+(y+4)+'" font-size="10" text-anchor="end" fill="var(--mut)">'+fk(Math.round(v*10)/10)+'</text>'}
+  [pts[0],pts[pts.length-1]].forEach((p,i)=>{if(i&&pts.length===1)return;s+='<text x="'+X(p.d)+'" y="'+(H-b+14)+'" font-size="10" text-anchor="'+(i?'end':'start')+'" fill="var(--mut)">'+esc(fdate(p.d))+'</text>'});
+  s+='<polyline fill="none" stroke="var(--acc)" stroke-width="2.5" points="'+pts.map(p=>X(p.d)+','+Y(p.v)).join(' ')+'"/>';
+  s+=pts.map(p=>'<circle cx="'+X(p.d)+'" cy="'+Y(p.v)+'" r="3.5" fill="var(--acc)"/>').join('');
+  s+='</svg>';
+  if(withPhotos){const days=[...new Set(S.photos.map(f=>f.date))].filter(d=>+pd(d)>=t0&&+pd(d)<=t1).sort();
+    if(days.length)s+='<div style="position:relative;height:30px;margin-top:-4px">'+days.map(d=>'<button data-a="pvday" data-d="'+esc(d)+'" aria-label="'+L('Foto vom ','Photo from ')+esc(fdate(d))+'" style="position:absolute;left:calc('+(X(d)/W*100).toFixed(2)+'% - 14px);top:0;width:28px;height:28px;border-radius:50%;border:2px solid var(--acc);background:var(--card);font-size:13px;padding:0">📷</button>').join('')+'</div>'}
+  return s;
+}
+function vHist(){
+  const tabs=[['log',L('Trainings','Workouts')],['str',L('Kraft','Strength')],['body',L('Körper','Body')],['pics',L('Fotos','Photos')]];
+  let h='<div class="seg" role="tablist">'+tabs.map(([k,t])=>'<button role="tab" aria-selected="'+(S.ptab===k)+'" class="'+(S.ptab===k?'on':'')+'" data-a="ptab" data-t="'+k+'">'+t+'</button>').join('')+'</div>';
+  return h+{log:vLog,str:vStr,body:vBody,pics:vPics}[S.ptab]();
+}
+function vStr(){
+  const ids=[...new Set(sorted().filter(s=>s.status==='fertig').reverse().flatMap(s=>(s.items||[]).map(it=>it.ex)))];
+  if(!ids.length)return '<div class="card mut">'+L('Noch keine abgeschlossenen Trainings.','No finished workouts yet.')+'</div>';
+  let h='<p class="sm mut" style="margin:0 2px 8px">'+L('Geschätztes Maximum (1RM) pro Übung, zuletzt trainierte oben. Tippe für den großen Graphen.','Estimated max (1RM) per exercise, most recent first. Tap for the big chart.')+'</p><div class="tiles">';
+  h+=ids.map(id=>{const pts=exSeries(id).filter(p=>p.v>0);const last=pts[pts.length-1];
+    return '<button class="tile" data-a="chart" data-k="ex" data-id="'+esc(id)+'"><div class="sm"><b>'+esc(exInfo(id).n)+'</b></div><div class="v">'+(last?fk(last.v)+' kg':'–')+'</div><div class="sm">'+(pts.length>1?chg(pts,'kg'):L('1 Einheit','1 session'))+'</div>'+spark(pts)+'</button>'}).join('')+'</div>';
+  // Sätze pro Muskel und Mesozyklus-Woche
+  const wi=weekInfo();const W=Math.max(1,Math.min(wi.w,wi.N+1));const rows=MUS.map(M=>({M,v:Array.from({length:W},(_,k)=>setsInWeekNo(M.id,k+1))})).filter(r=>r.v.some(x=>x));
+  if(rows.length){const mx=Math.max(...rows.flatMap(r=>r.v));
+    h+='<h2 class="h2" style="margin-top:18px">'+L('Sätze pro Woche','Sets per week')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Ein Balken pro Woche dieses Mesozyklus.','One bar per week of this mesocycle.')+'</p>'+
+      rows.map(r=>'<div class="row" style="flex-wrap:nowrap;margin:6px 0"><span class="sm" style="width:118px;flex:none">'+esc(mn(r.M.id))+'</span><div style="display:flex;gap:3px;align-items:flex-end;height:30px;flex:1">'+
+        r.v.map((x,k)=>'<div title="'+L('Woche ','Week ')+(k+1)+'" style="flex:1;background:'+(k===W-1?'var(--acc)':'var(--line)')+';height:'+Math.max(2,x/mx*30)+'px;border-radius:3px"></div>').join('')+'</div><b class="sm" style="width:26px;text-align:right">'+r.v[W-1]+'</b></div>').join('')+'</div>';}
+  return h;
+}
+function vBody(){
+  let h='<button class="btn p w" data-a="measnew">'+L('Messung eintragen','Add measurement')+'</button>';
+  const have=MEAS().flatMap(g=>g[1]).filter(([k])=>measSeries(k).length);
+  if(!have.length)return h+'<div class="card mut" style="margin-top:12px">'+L('Noch keine Messungen. Trag dein Gewicht und die Maße ein, die du verfolgen willst. Leere Felder sind kein Problem.','No measurements yet. Enter your weight and the measurements you want to track. Empty fields are fine.')+'</div>';
+  h+='<div class="tiles" style="margin-top:12px">'+have.map(([k,t,u])=>{const pts=measSeries(k);const last=pts[pts.length-1];
+    return '<button class="tile" data-a="chart" data-k="m" data-id="'+k+'"><div class="sm"><b>'+esc(t)+'</b></div><div class="v">'+fk(last.v)+' '+u+'</div><div class="sm">'+(pts.length>1?chg(pts,u,true):esc(fdate(last.d)))+'</div>'+spark(pts)+'</button>'}).join('')+'</div>';
+  h+='<h2 class="h2" style="margin-top:18px">'+L('Einträge','Entries')+'</h2>'+[...S.measures].sort((a,b)=>a.date<b.date?1:-1).map(m=>{const n=Object.keys(m.v||{}).length;
+    return '<div class="card row sp"><div><b>'+esc(fdate(m.date))+'</b><div class="sm mut">'+(m.v.weight!=null?fk(m.v.weight)+' kg · ':'')+n+' '+L('Werte','values')+'</div></div><button class="btn s" data-a="measedit" data-id="'+esc(m.id)+'">'+L('Bearbeiten','Edit')+'</button></div>'}).join('');
+  return h;
+}
+function vPics(){
+  let h='<div class="card" style="border-color:var(--ok)"><b>🔒 '+L('Deine Fotos bleiben auf diesem Gerät.','Your photos stay on this device.')+'</b><div class="sm mut">'+L('Sie werden nie hochgeladen oder an einen Server geschickt. Die App hat keinen Server, alles liegt nur im Speicher deines Handys.','They are never uploaded or sent to a server. The app has no server; everything is stored only on your phone.')+'</div></div>';
+  h+='<div class="card"><div class="sm mut">'+L('Pose','Pose')+'</div><div class="opts">'+POSES().map(([k,t])=>'<button class="opt'+(S.pose===k?' on':'')+'" data-a="pose" data-p="'+k+'">'+t+'</button>').join('')+'</div>'+
+    '<label class="btn p w" for="phin" style="display:flex;align-items:center;justify-content:center;margin-top:10px">📷 '+L('Foto aufnehmen','Take photo')+'</label><input type="file" id="phin" accept="image/*" hidden></div>';
+  if(!S.photos.length)return h+'<div class="card mut">'+L('Noch keine Fotos. Gleiches Licht, gleiche Pose und gleicher Abstand machen den Vergleich am einfachsten.','No photos yet. Same light, same pose and same distance make comparing easiest.')+'</div>';
+  const by={};for(const f of [...S.photos].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.t||0)-(a.t||0)))(by[f.date]=by[f.date]||[]).push(f);
+  const lab=Object.fromEntries(POSES());
+  h+=Object.entries(by).map(([d,fs])=>'<h3 style="font-size:18px;margin:12px 2px 6px">'+esc(fdate(d))+'</h3><div class="pgrid">'+fs.map(f=>'<button data-a="pvopen" data-id="'+esc(f.id)+'" aria-label="'+L('Foto öffnen','Open photo')+'"><img src="'+photoUrl(f)+'" alt=""><span>'+esc(lab[f.pose]||'')+'</span></button>').join('')+'</div>').join('');
+  return h;
+}
+function chartSheet(){
+  const sh=S.sheet;let title,pts,unit,withPhotos=false;
+  if(sh.k==='ex'){title=exInfo(sh.id).n+' · 1RM';pts=exSeries(sh.id).filter(p=>p.v>0);unit='kg'}
+  else{const mi=measInfo(sh.id);title=mi[1];unit=mi[2];pts=measSeries(sh.id);withPhotos=true}
+  return '<h2>'+esc(title)+'</h2>'+bigChart(pts,unit,withPhotos)+
+    '<div style="margin-top:10px">'+[...pts].reverse().map(p=>'<div class="logrow" style="grid-template-columns:minmax(0,1fr) auto"><span>'+esc(fdate(p.d))+'</span><b>'+fk(p.v)+' '+unit+'</b></div>').join('')+'</div>'+
+    '<button class="btn w" style="margin-top:12px" data-a="close">'+L('Schließen','Close')+'</button>';
+}
+function measSheet(){
+  const m=S.sheet.id?S.measures.find(x=>x.id===S.sheet.id):null;
+  const last=k=>{const s=measSeries(k);return s.length?s[s.length-1].v:null};
+  return '<h2>'+(m?L('Messung bearbeiten','Edit measurement'):L('Messung eintragen','Add measurement'))+'</h2>'+
+    '<div class="fld"><label for="mdate">'+L('Datum','Date')+'</label><input class="n" type="date" id="mdate" value="'+esc(m?m.date:today())+'"></div>'+
+    '<p class="sm mut">'+L('Nur ausfüllen, was du gemessen hast. Grau steht dein letzter Wert.','Only fill in what you measured. Your last value is shown in grey.')+'</p>'+
+    MEAS().map(([g,fs])=>'<h3 style="font-size:18px;margin-top:12px">'+g+'</h3><div class="tiles" style="gap:8px">'+fs.map(([k,t,u])=>{const lv=last(k);
+      return '<div class="fld" style="margin:0"><label for="ms-'+k+'">'+esc(t)+' ('+u+')</label><input class="n" id="ms-'+k+'" inputmode="decimal" value="'+(m&&m.v[k]!=null?esc(fk(m.v[k])):'')+'" placeholder="'+(lv!=null?esc(fk(lv)):'')+'"></div>'}).join('')+'</div>').join('')+
+    '<button class="btn p w" style="margin-top:14px" data-a="meassave">'+L('Speichern','Save')+'</button>'+
+    (m?'<button class="btn d w" style="margin-top:8px" data-a="measdel">'+L('Messung löschen','Delete measurement')+'</button>':'')+
+    '<button class="btn w" style="margin-top:8px" data-a="close">'+L('Abbrechen','Cancel')+'</button>';
+}
+// Fotobetrachter im Vollbild: wischen oder Pfeile, Löschen
+function pvR(){
+  const o=$('pvw');const v=S.viewer;if(!v){o.innerHTML='';document.body.style.overflow='';return}
+  const fs=v.ids.map(id=>S.photos.find(f=>f.id===id)).filter(Boolean);if(!fs.length){S.viewer=null;pvR();return}
+  const lab=Object.fromEntries(POSES());const cur=fs[Math.min(v.i,fs.length-1)];
+  document.body.style.overflow='hidden';
+  o.innerHTML='<div class="pv" role="dialog" aria-modal="true"><div class="bar2"><button data-a="pvclose">✕ '+L('Schließen','Close')+'</button><span id="pvlab">'+esc(fdate(cur.date))+' · '+esc(lab[cur.pose]||'')+'</span><button data-a="pvdel">'+L('Löschen','Delete')+'</button></div>'+
+    '<div class="sc" id="pvsc">'+fs.map(f=>'<div><img src="'+photoUrl(f)+'" alt="'+esc(fdate(f.date))+'"></div>').join('')+'</div>'+
+    '<div class="bar2"><button data-a="pvstep" data-d="-1" aria-label="'+L('Vorheriges Foto','Previous photo')+'">←</button><span id="pvnum">'+(v.i+1)+' / '+fs.length+'</span><button data-a="pvstep" data-d="1" aria-label="'+L('Nächstes Foto','Next photo')+'">→</button></div></div>';
+  const sc=$('pvsc');sc.scrollLeft=v.i*sc.clientWidth;
+  sc.onscroll=()=>{const i=Math.round(sc.scrollLeft/sc.clientWidth);if(i!==S.viewer.i&&fs[i]){S.viewer.i=i;$('pvnum').textContent=(i+1)+' / '+fs.length;$('pvlab').textContent=fdate(fs[i].date)+' · '+(lab[fs[i].pose]||'')}};
+}
+function photoOrder(){return [...S.photos].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.t||0)-(b.t||0)).map(f=>f.id)}
+// Foto verkleinern (längste Seite 1600 px, JPEG), damit der Speicher nicht vollläuft
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();
+  im.onload=()=>{const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',.82)};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
+function blobToData(b){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
+
 function vProg(){
   const st=S.settings;let h='<h2 class="h2">'+L('Programme','Programs')+'</h2>';
   if(!S.programs.length)h+='<div class="card mut">'+L('Noch kein Programm. Übernimm eine Vorlage und passe sie an. Programme sind optional: Freies Training funktioniert immer.','No program yet. Use a template and adjust it. Programs are optional: free workouts always work.')+'</div>';
@@ -393,7 +524,8 @@ function vMore(){
   const vm=MUS.filter(M=>baseFor(M.id)!=null);
   h+='<h2 class="h2">'+L('Wochenziel pro Muskel','Weekly target per muscle')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Wird aus deiner ersten Woche gemessen und danach per Feedback angepasst. Hier kannst du es von Hand korrigieren.','Measured from your first week and then adjusted by feedback. You can correct it by hand here.')+'</p>'+
   (vm.length?vm.map(M=>'<div class="mus" style="grid-template-columns:minmax(0,1fr) auto"><b>'+esc(mn(M.id))+'</b><div class="row"><button class="btn s" data-a="vol" data-m="'+M.id+'" data-d="-1" aria-label="'+L('Weniger','Less')+'">−</button><b>'+baseFor(M.id)+'</b><button class="btn s" data-a="vol" data-m="'+M.id+'" data-d="1" aria-label="'+L('Mehr','More')+'">+</button></div></div>').join(''):'<p class="mut">'+L('Noch keine Werte. Sie entstehen nach deiner ersten Trainingswoche.','No values yet. They appear after your first training week.')+'</p>')+'</div>';
-  h+='<h2 class="h2">Backup</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Deine Daten liegen nur auf diesem Gerät und bleiben bei Updates erhalten. Wenn du die App löschst oder die Website-Daten im Browser löschst, sind sie weg. Speichere deshalb regelmäßig ein Backup.','Your data lives only on this device and is kept through updates. If you delete the app or clear the website data in the browser, it is gone. So save a backup regularly.')+'</p><div class="row"><button class="btn" data-a="export">'+L('Backup herunterladen','Download backup')+'</button><label class="btn" for="imp" style="display:inline-flex;align-items:center">'+L('Backup einspielen','Restore backup')+'</label><input type="file" id="imp" accept=".json,application/json" hidden></div>'+'</div>';
+  h+='<h2 class="h2">Backup</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Deine Daten liegen nur auf diesem Gerät und bleiben bei Updates erhalten. Wenn du die App löschst oder die Website-Daten im Browser löschst, sind sie weg. Speichere deshalb regelmäßig ein Backup.','Your data lives only on this device and is kept through updates. If you delete the app or clear the website data in the browser, it is gone. So save a backup regularly.')+'</p><div class="row"><button class="btn" data-a="export">'+L('Backup herunterladen','Download backup')+'</button><label class="btn" for="imp" style="display:inline-flex;align-items:center">'+L('Backup einspielen','Restore backup')+'</label><input type="file" id="imp" accept=".json,application/json" hidden></div>'+
+    '<p class="sm mut">'+L('Fotos sind wegen ihrer Größe nicht im normalen Backup. Sichere sie separat:','Photos are not in the normal backup because of their size. Back them up separately:')+'</p><div class="row"><button class="btn" data-a="pexport">'+L('Fotos sichern','Back up photos')+'</button><label class="btn" for="pimp" style="display:inline-flex;align-items:center">'+L('Fotos einspielen','Restore photos')+'</label><input type="file" id="pimp" accept=".json,application/json" hidden></div></div>';
   h+='<p class="sm mut" style="text-align:center">Version '+APP_VERSION+'</p>';
   h+='<div class="card sm mut">'+L('Formeln: geschätztes Maximum (1RM) = Gewicht × (1 + (Wdh. + RIR) / 30), nach Epley. Gezählt werden nur die Sätze für den Hauptmuskel einer Übung. Erholung beim nächsten Training: längst erholt → +2 Sätze (+1 wenn es hart war), gerade rechtzeitig → +1 bei wenig Pump und leichter Anstrengung, noch Muskelkater → ±0, noch kaputt oder Gelenkschmerzen → −1.','Formulas: estimated max (1RM) = weight × (1 + (reps + RIR) / 30), after Epley. Only sets for the main muscle of an exercise count. Recovery at the next session: healed a while ago → +2 sets (+1 if it was hard), healed just in time → +1 with low pump and easy effort, still sore → ±0, still beat up or joint pain → −1.')+'</div>';
   return h;
@@ -438,12 +570,14 @@ function confirmSheet(){return '<h2>'+esc(S.sheet.title)+'</h2><p>'+esc(S.sheet.
 function sheetR(){
   const o=$('ovl');const sh=S.sheet;if(!sh){o.innerHTML='';return}
   const key=sh.type+':'+(sh.id||sh.ex||(sh.type==='gen'?S.gen.step:''));const old=o.querySelector('.sh');const top=old&&old.dataset.key===key?old.scrollTop:0;
-  const inner=sh.type==='gen'?genSheet():sh.type==='ex'?exSheet(sh.ex):sh.type==='fb'?fbSheet():sh.type==='prog'?progSheet(sh.id):sh.type==='newex'?newExSheet():confirmSheet();
-  o.innerHTML='<div class="ov" data-a="ovbg"><div class="sh" role="dialog" aria-modal="true" data-key="'+esc(key)+'">'+inner+'</div></div>';
+  const inner=sh.type==='chart'?chartSheet():sh.type==='meas'?measSheet():sh.type==='gen'?genSheet():sh.type==='ex'?exSheet(sh.ex):sh.type==='fb'?fbSheet():sh.type==='prog'?progSheet(sh.id):sh.type==='newex'?newExSheet():confirmSheet();
+  // Über dem Fotobetrachter (z. B. „Foto löschen?“) muss das Fenster darüber liegen
+  o.innerHTML='<div class="ov" data-a="ovbg"'+(S.viewer&&sh.type==='confirm'?' style="z-index:25"':'')+'><div class="sh" role="dialog" aria-modal="true" data-key="'+esc(key)+'">'+inner+'</div></div>';
   o.querySelector('.sh').scrollTop=top;
   if(sh.type==='prog')pickR();
 }
-function ask(title,text,ok,fn){S.sheet={type:'confirm',title,text,ok,fn};sheetR()}
+// Rückfrage: das offene Fenster wird gemerkt und nach Abbrechen oder Bestätigen wieder angezeigt
+function ask(title,text,ok,fn){S.sheet={type:'confirm',title,text,ok,fn,prev:S.sheet};sheetR()}
 
 
 /* ---------- Programm-Generator ---------- */
@@ -588,6 +722,30 @@ function delta(rec,fb){
 }
 const A={
   lang:d=>{S.lang=d.l;persist('kv','lang',S.lang);render()},
+  ptab:d=>{S.ptab=d.t;render()},
+  chart:d=>{S.sheet={type:'chart',k:d.k,id:d.id};sheetR()},
+  measnew:()=>{S.sheet={type:'meas',id:null};sheetR()},
+  measedit:d=>{S.sheet={type:'meas',id:d.id};sheetR()},
+  meassave:()=>{const old=S.sheet.id?S.measures.find(x=>x.id===S.sheet.id):null;const v={};
+    for(const [k] of MEAS().flatMap(g=>g[1])){const x=num($('ms-'+k).value);if(x!=null&&x>0)v[k]=x}
+    if(!Object.keys(v).length){toast(L('Bitte mindestens einen Wert eintragen.','Please enter at least one value.'));return}
+    const m={id:old?old.id:uidg(),date:$('mdate').value||today(),v};
+    if(old)Object.assign(old,m);else S.measures.push(m);persist('measures',m.id,m);S.sheet=null;toast(L('Gespeichert.','Saved.'));render()},
+  measdel:()=>{const id=S.sheet.id;ask(L('Messung löschen?','Delete measurement?'),L('Diese Messung wird endgültig gelöscht.','This measurement will be deleted permanently.'),L('Löschen','Delete'),()=>{S.measures=S.measures.filter(x=>x.id!==id);removeRec('measures',id);render()})},
+  pose:d=>{S.pose=d.p;render()},
+  pvopen:d=>{const ids=photoOrder();S.viewer={ids,i:Math.max(0,ids.indexOf(d.id))};pvR()},
+  pvday:d=>{const ids=photoOrder();const i=ids.findIndex(id=>S.photos.find(f=>f.id===id).date===d.d);if(i<0)return;S.viewer={ids,i};pvR()},
+  pvclose:()=>{S.viewer=null;pvR()},
+  pvstep:d=>{const v=S.viewer;const n=v.ids.length;v.i=Math.max(0,Math.min(n-1,v.i+(+d.d)));const sc=$('pvsc');sc.scrollTo({left:v.i*sc.clientWidth,behavior:'smooth'})},
+  pvdel:()=>{const v=S.viewer;const id=v.ids[v.i];
+    ask(L('Foto löschen?','Delete photo?'),L('Das Foto wird endgültig von diesem Gerät gelöscht.','The photo will be deleted permanently from this device.'),L('Löschen','Delete'),()=>{
+      S.photos=S.photos.filter(f=>f.id!==id);removeRec('photos',id);if(purl[id]){URL.revokeObjectURL(purl[id]);delete purl[id]}
+      v.ids=v.ids.filter(x=>x!==id);v.i=Math.min(v.i,v.ids.length-1);if(!v.ids.length)S.viewer=null;pvR();render()})},
+  pexport:async()=>{if(!S.photos.length){toast(L('Keine Fotos vorhanden.','No photos yet.'));return}
+    toast(L('Foto-Backup wird erstellt …','Creating photo backup …'));
+    const photos=[];for(const f of S.photos)photos.push({id:f.id,date:f.date,pose:f.pose,t:f.t,data:await blobToData(f.blob)});
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'hypertrophie-tracker-fotos',v:1,photos})],{type:'application/json'}));
+    a.download='Hypertrophie-Fotos '+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
   view:d=>{S.view=d.v;S.sheet=null;render();scrollTo(0,0)},
   setup:()=>{S.settings={meso:{start:$('su-d').value||today(),weeks:+$('su-w').value},vol:{},mstart:{},ov:{},custom:[],activeProg:''};saveSettings();render()},
   startfree:()=>newSession(),
@@ -636,9 +794,10 @@ const A={
     if(back){const p=S.programs.find(x=>x.id===back.prog);if(p){p.days[back.di].ex.push({ex:c.id,sets:3});saveProg(p)}S.pick={di:back.di,q:''};S.sheet={type:'prog',id:back.prog};render();return}
     S.sheet=null;S.q='';
     const s=active();if(s){s.items.push({ex:c.id,sets:[],rirT:rirFor(weekInfo(s.date))});replan(s);saveSess(s)}render()},
-  close:()=>{const b=S.sheet&&S.sheet.back;S.sheet=b?{type:'prog',id:b.prog}:null;if(!b)S.pick=null;sheetR()},
+  close:()=>{if(S.sheet&&S.sheet.type==='confirm'){S.sheet=S.sheet.prev||null;sheetR();return}
+    const b=S.sheet&&S.sheet.back;S.sheet=b?{type:'prog',id:b.prog}:null;if(!b)S.pick=null;sheetR()},
   ovbg:(d,ev)=>{if(ev.target.classList.contains('ov')){S.sheet=null;sheetR()}},
-  cok:()=>{const f=S.sheet.fn;S.sheet=null;f();sheetR()},
+  cok:()=>{const sh=S.sheet;S.sheet=sh.prev||null;sh.fn();sheetR()},
   genopen:()=>{S.gen=genNew();S.sheet={type:'gen'};sheetR()},
   gset:d=>{const g=S.gen;g[d.k]=['days','dur'].includes(d.k)?+d.v:d.v;if(d.k==='days'&&g.days<4)g.arms=false;sheetR()},
   gtog:d=>{const g=S.gen;
@@ -671,7 +830,7 @@ const A={
     const st=S.settings;for(const M of MUS){const v=baseFor(M.id);if(v==null)continue;const a=st.mstart[M.id]??v;const n=Math.max(1,Math.round((a+v)/2));st.vol[M.id]=n;st.mstart[M.id]=n}
     st.meso={start:today(),weeks:st.meso.weeks};saveSettings();render()}),
   vol:d=>{const m=d.m;const st=S.settings;const cur=baseFor(m)??0;const nv=Math.max(1,cur+(+d.d));if(st.mstart[m]==null)st.mstart[m]=cur||nv;st.vol[m]=nv;saveSettings();render()},
-  export:()=>{const data=JSON.stringify({app:'hypertrophie-tracker',v:1,exported:new Date().toISOString(),settings:S.settings,sessions:S.sessions,programs:S.programs},null,1);
+  export:()=>{const data=JSON.stringify({app:'hypertrophie-tracker',v:1,exported:new Date().toISOString(),settings:S.settings,sessions:S.sessions,programs:S.programs,measures:S.measures},null,1);
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='Hypertrophie-Backup '+today()+'.json';
     document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 };
@@ -683,12 +842,21 @@ document.addEventListener('input',ev=>{const t=ev.target;
   if(t.dataset.a2==='dayname'){const p=S.programs.find(x=>x.id===S.sheet.id);p.days[+t.dataset.di].name=t.value;clearTimeout(t._t);t._t=setTimeout(()=>saveProg(p),600)}});
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.dataset.k){const d=S.drafts[t.dataset.k]||(S.drafts[t.dataset.k]={});d[t.dataset.f]=t.value}
+  if(t.id==='phin'&&t.files[0]){const f=t.files[0];t.value='';
+    shrink(f).then(blob=>{const ph={id:uidg(),date:today(),t:Date.now(),pose:S.pose,blob};S.photos.push(ph);persist('photos',ph.id,ph);toast(L('Foto gespeichert.','Photo saved.'));render()})
+      .catch(()=>toast(L('Foto konnte nicht gelesen werden.','Photo could not be read.')))}
+  if(t.id==='pimp'&&t.files[0]){const f=t.files[0];t.value='';f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(e){toast(L('Datei ist kein gültiges Backup.','File is not a valid backup.'));return}
+    if(!j||j.app!=='hypertrophie-tracker-fotos'){toast(L('Datei ist kein Foto-Backup dieser App.','File is not a photo backup of this app.'));return}
+    ask(L('Fotos einspielen?','Restore photos?'),L((j.photos||[]).length+' Fotos werden hinzugefügt. Vorhandene Fotos bleiben erhalten.',(j.photos||[]).length+' photos will be added. Existing photos are kept.'),L('Einspielen','Restore'),async()=>{
+      for(const p of j.photos||[]){if(!p.id||S.photos.some(x=>x.id===p.id))continue;const blob=await (await fetch(p.data)).blob();const ph={id:p.id,date:p.date,pose:p.pose,t:p.t,blob};S.photos.push(ph);persist('photos',ph.id,ph)}
+      toast(L('Fotos eingespielt.','Photos restored.'));render()})})}
   if(t.id==='imp'&&t.files[0]){const f=t.files[0];f.text().then(txt=>{let j;try{j=JSON.parse(txt)}catch(e){toast(L('Datei ist kein gültiges Backup.','File is not a valid backup.'));return}
     if(!j||j.app!=='hypertrophie-tracker'){toast(L('Datei ist kein Backup dieser App.','File is not a backup of this app.'));return}
     ask(L('Backup einspielen?','Restore backup?'),L('Einstellungen werden ersetzt. Trainings und Programme aus dem Backup werden hinzugefügt oder überschrieben ('+(j.sessions||[]).length+' Trainings).','Settings will be replaced. Workouts and programs from the backup will be added or overwritten ('+(j.sessions||[]).length+' workouts).'),L('Einspielen','Restore'),()=>{
       S.settings=normSettings(j.settings);saveSettings();
       for(const s of j.sessions||[]){if(!s.id)continue;const i=S.sessions.findIndex(x=>x.id===s.id);if(i>=0)S.sessions[i]=s;else S.sessions.push(s);saveSess(s)}
       for(const p of j.programs||[]){if(!p.id)continue;const i=S.programs.findIndex(x=>x.id===p.id);if(i>=0)S.programs[i]=p;else S.programs.push(p);saveProg(p)}
+      for(const m of j.measures||[]){if(!m.id)continue;const i=S.measures.findIndex(x=>x.id===m.id);if(i>=0)S.measures[i]=m;else S.measures.push(m);persist('measures',m.id,m)}
       toast(L('Backup eingespielt.','Backup restored.'));render()})});t.value=''}});
 
 /* ---------- Update ---------- */
@@ -707,7 +875,8 @@ render();
 (async()=>{
   try{idb=await idbOpen()}catch(e){S.err='nodb';render();return}
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
-  const [st,ss,ps,lg]=await Promise.all([tx('kv','readonly',os=>os.get('settings')),tx('sessions','readonly',os=>os.getAll()),tx('programs','readonly',os=>os.getAll()),tx('kv','readonly',os=>os.get('lang'))]);
+  const [st,ss,ps,lg,ms,ph]=await Promise.all([tx('kv','readonly',os=>os.get('settings')),tx('sessions','readonly',os=>os.getAll()),tx('programs','readonly',os=>os.getAll()),tx('kv','readonly',os=>os.get('lang')),tx('measures','readonly',os=>os.getAll()),tx('photos','readonly',os=>os.getAll())]);
+  S.measures=ms||[];S.photos=ph||[];
   if(lg)S.lang=lg;S.settings=normSettings(st||null);S.sessions=ss||[];S.programs=ps||[];S.sLoaded=true;render();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   checkUpdate();
