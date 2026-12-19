@@ -1,5 +1,5 @@
 // Offline-Betrieb: App-Dateien im Cache halten.
-// index.html wird zuerst aus dem Netz geholt, damit Updates ankommen; ohne Netz kommt sie aus dem Cache.
+// index.html wird zuerst aus dem Netz geholt, ohne Browser-Zwischenspeicher, damit Updates sofort ankommen; ohne Netz kommt sie aus dem Cache.
 const CACHE='hypertrophie-v1';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 
@@ -11,7 +11,7 @@ self.addEventListener('fetch',e=>{
   const url=new URL(req.url);
   // Seite selbst: Netz zuerst, sonst Cache
   if(req.mode==='navigate'||(url.origin===location.origin&&url.pathname.endsWith('/index.html'))){
-    e.respondWith(fetch(req).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r})
+    e.respondWith(fetch(req,{cache:'no-cache'}).then(r=>{const c=r.clone();caches.open(CACHE).then(x=>x.put('./index.html',c));return r})
       .catch(()=>caches.match('./index.html')));
     return;
   }

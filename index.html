@@ -80,6 +80,7 @@ nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
 .hb span{width:86px;flex:none;color:var(--mut)}
 .hb .bar{height:14px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--band);color:#fff;padding:10px 16px;border-radius:10px;z-index:20;font-size:15px;max-width:90vw}
+.upd{position:fixed;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:15;background:var(--acc);color:#fff;border:0;border-radius:12px;min-height:48px;font-weight:700;font-size:16px;padding:10px 14px}
 .hero{font-size:15px}
 </style>
 <header><div class="in"><div><h1>Hypertrophie-Tracker</h1><div class="wk" id="wk">Lädt …</div></div><div><span class="rir" id="rirb" hidden></span></div></div></header>
@@ -130,6 +131,7 @@ const TPL=[
 const PUMP=['Kaum','Mittel','Stark'],EFF=['Leicht','Passend','Hart','Zu viel'],JOINT=['Alles gut','Leichtes Ziehen','Schmerzen'];
 const RECO=['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'];
 
+const APP_VERSION='1.4';
 const S={settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -362,6 +364,7 @@ function vMore(){
   h+='<h2 class="h2">Wochenziel pro Muskel</h2><div class="card"><p class="sm mut" style="margin-top:0">Wird aus deiner ersten Woche gemessen und danach per Feedback angepasst. Hier kannst du es von Hand korrigieren.</p>'+
   (vm.length?vm.map(M=>'<div class="mus" style="grid-template-columns:minmax(0,1fr) auto"><b>'+esc(M.n)+'</b><div class="row"><button class="btn s" data-a="vol" data-m="'+M.id+'" data-d="-1" aria-label="Weniger">−</button><b>'+baseFor(M.id)+'</b><button class="btn s" data-a="vol" data-m="'+M.id+'" data-d="1" aria-label="Mehr">+</button></div></div>').join(''):'<p class="mut">Noch keine Werte. Sie entstehen nach deiner ersten Trainingswoche.</p>')+'</div>';
   h+='<h2 class="h2">Backup</h2><div class="card"><p class="sm mut" style="margin-top:0">Deine Daten liegen nur auf diesem Gerät und bleiben bei Updates erhalten. Wenn du die App löschst oder die Website-Daten im Browser löschst, sind sie weg. Speichere deshalb regelmäßig ein Backup.</p><div class="row"><button class="btn" data-a="export">Backup herunterladen</button><label class="btn" for="imp" style="display:inline-flex;align-items:center">Backup einspielen</label><input type="file" id="imp" accept=".json,application/json" hidden></div>'+'</div>';
+  h+='<p class="sm mut" style="text-align:center">Version '+APP_VERSION+'</p>';
   h+='<div class="card sm mut">Formeln: geschätztes Maximum (1RM) = Gewicht × (1 + (Wdh. + RIR) / 30), nach Epley. Gezählt werden nur die Sätze für den Hauptmuskel einer Übung. Erholung beim nächsten Training: längst erholt → +2 Sätze (+1 wenn es hart war), gerade rechtzeitig → +1 bei wenig Pump und leichter Anstrengung, noch Muskelkater → ±0, noch kaputt oder Gelenkschmerzen → −1.</div>';
   return h;
 }
@@ -502,6 +505,17 @@ document.addEventListener('change',ev=>{const t=ev.target;
       for(const p of j.programs||[]){if(!p.id)continue;const i=S.programs.findIndex(x=>x.id===p.id);if(i>=0)S.programs[i]=p;else S.programs.push(p);saveProg(p)}
       toast('Backup eingespielt.');render()})});t.value=''}});
 
+/* ---------- Update ---------- */
+// Holt index.html ohne Zwischenspeicher und vergleicht die Versionsnummer. Ist sie neu, erscheint ein Knopf zum Neuladen.
+function checkUpdate(){
+  if(!navigator.onLine)return;
+  if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});
+  fetch('index.html',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+    const m=t.match(/const APP_VERSION='([^']+)'/);
+    if(m&&m[1]!==APP_VERSION&&!$('upd')){const b=document.createElement('button');b.id='upd';b.className='upd';b.textContent='Neue Version '+m[1]+' – tippen zum Laden';b.onclick=()=>location.reload();document.body.appendChild(b)}
+  }).catch(()=>{});
+}
+
 /* ---------- Start ---------- */
 render();
 (async()=>{
@@ -509,7 +523,9 @@ render();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   const [st,ss,ps]=await Promise.all([tx('kv','readonly',os=>os.get('settings')),tx('sessions','readonly',os=>os.getAll()),tx('programs','readonly',os=>os.getAll())]);
   S.settings=normSettings(st||null);S.sessions=ss||[];S.programs=ps||[];S.sLoaded=true;render();
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+  checkUpdate();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 })();
 }
 </script>
