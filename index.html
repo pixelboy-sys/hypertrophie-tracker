@@ -139,7 +139,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='1.6';
+const APP_VERSION='1.7';
 const S={lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -285,14 +285,27 @@ function vHome(){
   const wi=weekInfo();const s=active();let h='';
   if(wi.over)h+='<div class="card"><h2 class="h2">'+L('Mesozyklus abgeschlossen','Mesocycle complete')+'</h2><p>'+L('Deine Aufbauwochen und der Deload sind durch. Starte einen neuen Mesozyklus. Jeder Muskel startet in der Mitte zwischen Start- und Endwert des letzten Zyklus.','Your accumulation weeks and the deload are done. Start a new mesocycle. Each muscle starts halfway between the start and end value of the last cycle.')+'</p><button class="btn p w" data-a="newmeso">'+L('Neuen Mesozyklus starten','Start new mesocycle')+'</button></div>';
   if(wi.deload)h+='<div class="card"><b>'+L('Deload-Woche.','Deload week.')+'</b> <span class="mut">'+L('Halbe Sätze, ca. 10 % weniger Gewicht, weit weg vom Versagen. Feedback verändert diese Woche kein Volumen.','Half the sets, about 10 % less weight, far from failure. Feedback does not change volume this week.')+'</span></div>';
-  h+='<div class="card">';
-  if(s)h+='<button class="btn p w" data-a="view" data-v="train">'+L('Training fortsetzen','Continue workout')+'</button>';
+  if(s)h+='<div class="card"><button class="btn p w" data-a="view" data-v="train">'+L('Training fortsetzen','Continue workout')+'</button></div>';
   else{
-    h+='<div class="row"><button class="btn p" style="flex:1" data-a="startfree">'+L('Freies Training starten','Start free workout')+'</button></div>';
     const p=S.programs.find(x=>x.id===(S.settings.activeProg));
-    if(p&&p.days.length){const di=(p.next||0)%p.days.length;h+='<div class="row" style="margin-top:8px"><button class="btn" style="flex:1" data-a="startprog" data-i="'+di+'">'+L('','Start ')+esc(p.name)+': '+esc(p.days[di].name)+L(' starten','')+'</button></div>';}
+    if(p&&p.days.length){
+      // Programmtag: oben der nächste Tag in der Reihenfolge, darunter aufklappbar alle anderen Tage
+      const di=(p.next||0)%p.days.length;
+      const lastDone=i=>{const x=sorted().filter(q=>q.status==='fertig'&&q.prog===p.id&&q.day===i).pop();if(!x)return L('noch nie gemacht','not done yet');const d=daysBetween(x.date,today());return d===0?L('zuletzt heute','last: today'):L('zuletzt vor '+d+' T.','last: '+d+' d ago')};
+      const preview=i=>p.days[i].ex.map(pex).map(x=>esc(exInfo(x.ex).n)).join(' · ');
+      h+='<div class="card"><div class="sm mut">'+esc(p.name)+' · '+L('als Nächstes dran','next up')+'</div><h3 style="font-size:28px;margin:2px 0 4px">'+esc(p.days[di].name)+'</h3>'+
+        '<div class="sm mut">'+preview(di)+'</div>'+
+        '<button class="btn p w" style="margin-top:10px" data-a="startprog" data-i="'+di+'">'+L(esc(p.days[di].name)+' starten','Start '+esc(p.days[di].name))+'</button>'+
+        (p.days.length>1?'<button class="btn w" style="margin-top:8px" data-a="pickday" aria-expanded="'+(S.pickDay?'true':'false')+'">'+(S.pickDay?L('Andere Tage ausblenden ▴','Hide other days ▴'):L('Anderen Tag wählen ▾','Choose another day ▾'))+'</button>':'');
+      if(S.pickDay){
+        h+='<p class="sm mut" style="margin:10px 0 4px">'+L('Danach geht es mit dem Tag weiter, der im Programm nach dem gewählten kommt.','Afterwards the program continues with the day that comes after the one you pick.')+'</p>'+
+          p.days.map((d,i)=>i===di?'':'<div class="logrow" style="grid-template-columns:minmax(0,1fr) auto"><div><b>'+esc(d.name)+'</b><div class="sm mut">'+lastDone(i)+'</div></div><button class="btn s" data-a="startprog" data-i="'+i+'">'+L('Starten','Start')+'</button></div>').join('');
+      }
+      h+='</div>';
+    }
+    h+='<div class="card"><button class="btn w" data-a="startfree">'+L('Freies Training starten','Start free workout')+'</button><div class="sm mut" style="margin-top:6px">'+L('Ohne Programm: Du wählst die Übungen selbst.','Without a program: you pick the exercises yourself.')+'</div></div>';
   }
-  h+='</div><h2 class="h2">'+L('Diese Woche','This week')+'</h2><div class="card hero"><p class="sm mut" style="margin:0 0 4px">'+L('Sätze pro Muskel in dieser Mesozyklus-Woche. Am längsten nicht trainiert steht oben.','Sets per muscle in this mesocycle week. Longest untrained at the top.')+'</p>'+musRows()+'</div>';
+  h+='<h2 class="h2">'+L('Diese Woche','This week')+'</h2><div class="card hero"><p class="sm mut" style="margin:0 0 4px">'+L('Sätze pro Muskel in dieser Mesozyklus-Woche. Am längsten nicht trainiert steht oben.','Sets per muscle in this mesocycle week. Longest untrained at the top.')+'</p>'+musRows()+'</div>';
   return h;
 }
 function recoCard(s,i){
@@ -438,7 +451,8 @@ const A={
   view:d=>{S.view=d.v;S.sheet=null;render();scrollTo(0,0)},
   setup:()=>{S.settings={meso:{start:$('su-d').value||today(),weeks:+$('su-w').value},vol:{},mstart:{},ov:{},custom:[],activeProg:''};saveSettings();render()},
   startfree:()=>newSession(),
-  startprog:d=>{const p=S.programs.find(x=>x.id===S.settings.activeProg);if(p)newSession(p,+d.i)},
+  pickday:()=>{S.pickDay=!S.pickDay;render()},
+  startprog:d=>{S.pickDay=false;const p=S.programs.find(x=>x.id===S.settings.activeProg);if(p)newSession(p,+d.i)},
   mchip:d=>{S.q=S.q==='@'+d.m?'':'@'+d.m;render()},
   addex:d=>{const s=active();s.items.push({ex:d.ex,sets:[],rirT:rirFor(weekInfo(s.date))});replan(s);saveSess(s);S.q='';render()},
   rmitem:d=>{const s=active();const it=s.items[+d.i];const go=()=>{s.items.splice(+d.i,1);replan(s);saveSess(s);S.sheet=null;render()};if(it.sets.length)ask(L('Übung entfernen?','Remove exercise?'),L('Die geloggten Sätze dieser Übung werden gelöscht.','The logged sets of this exercise will be deleted.'),L('Entfernen','Remove'),go);else go()},
