@@ -247,7 +247,9 @@ function render(){
   if(S.err==='nodb'){app.innerHTML='<div class="card"><h2 class="h2">Speicher nicht verfügbar</h2><p>Dieser Browser erlaubt keinen lokalen Speicher, zum Beispiel im privaten Modus. Öffne die App normal oder vom Home-Bildschirm.</p></div>';return}
   if(!S.sLoaded){app.innerHTML='<div class="card mut">Daten werden geladen …</div>';return}
   if(!S.settings){app.innerHTML=vSetup();return}
+  const y=window.scrollY;
   app.innerHTML={home:vHome,train:vTrain,hist:vHist,prog:vProg,more:vMore}[S.view]();
+  window.scrollTo(0,y);
   sheetR();
   if(S.view==='train')searchR();
 }
@@ -399,8 +401,10 @@ function newExSheet(){
 function confirmSheet(){return '<h2>'+esc(S.sheet.title)+'</h2><p>'+esc(S.sheet.text)+'</p><button class="btn p w" data-a="cok">'+esc(S.sheet.ok||'Ja')+'</button><button class="btn w" style="margin-top:8px" data-a="close">Abbrechen</button>'}
 function sheetR(){
   const o=$('ovl');const sh=S.sheet;if(!sh){o.innerHTML='';return}
+  const key=sh.type+':'+(sh.id||sh.ex||'');const old=o.querySelector('.sh');const top=old&&old.dataset.key===key?old.scrollTop:0;
   const inner=sh.type==='ex'?exSheet(sh.ex):sh.type==='fb'?fbSheet():sh.type==='prog'?progSheet(sh.id):sh.type==='newex'?newExSheet():confirmSheet();
-  o.innerHTML='<div class="ov" data-a="ovbg"><div class="sh" role="dialog" aria-modal="true">'+inner+'</div></div>';
+  o.innerHTML='<div class="ov" data-a="ovbg"><div class="sh" role="dialog" aria-modal="true" data-key="'+esc(key)+'">'+inner+'</div></div>';
+  o.querySelector('.sh').scrollTop=top;
 }
 function ask(title,text,ok,fn){S.sheet={type:'confirm',title,text,ok,fn};sheetR()}
 
