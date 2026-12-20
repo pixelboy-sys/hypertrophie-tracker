@@ -20,10 +20,11 @@
 *{box-sizing:border-box;min-width:0}
 /* Doppeltippen zoomt sonst die Seite heran, z. B. beim schnellen Tippen auf 👍/👎 */
 html{touch-action:manipulation}
-/* iOS-Home-Bildschirm: Bei kurzen Seiten endet der Bildschirmbereich sonst vor dem unteren Rand, und unter der Navigation bleibt eine Lücke */
-html{min-height:calc(100% + env(safe-area-inset-top))}
-body{min-height:100vh}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+/* Fester App-Rahmen in Bildschirmhöhe: oben scrollt #scr, unten sitzt die Navigation als fester Teil des Rahmens.
+   Kein position:fixed für die Navigation, weil Safari auf dem Home-Bildschirm fixierte Leisten verrutschen lässt. */
+html,body{height:100%}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+#scr{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -74,7 +75,7 @@ select.n{min-height:44px;border:1px solid var(--line);border-radius:10px;backgro
 .opt.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .res{max-height:300px;overflow:auto}
 .res button{display:block;width:100%;text-align:left;min-height:44px;border:0;border-top:1px solid var(--line);background:none;padding:8px 4px}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--band);display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav{flex:none;background:var(--band);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
 /* Reiter so breit wie ihr Wort, gleiche Abstände dazwischen; die rote Linie ist so lang wie das Wort */
 nav .in{display:flex;justify-content:space-evenly;max-width:760px;width:100%}
 nav button{flex:0 0 auto;background:none;border:0;color:#aeb2b9;min-height:60px;font-weight:600;font-size:14px;padding:6px 2px;white-space:nowrap}
@@ -110,8 +111,10 @@ nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
 .upd{position:fixed;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:15;background:var(--acc);color:#fff;border:0;border-radius:12px;min-height:48px;font-weight:700;font-size:16px;padding:10px 14px}
 .hero{font-size:15px}
 </style>
+<div id="scr">
 <header><div class="in"><div><h1>Hypertrophie-Tracker</h1><div class="wk" id="wk">Lädt …</div></div><div><span class="rir" id="rirb" hidden></span></div></div></header>
 <main id="app"><div class="card mut">Daten werden geladen …</div></main>
+</div>
 <nav><div class="in" id="nav"></div></nav>
 <div id="ovl"></div>
 <div id="pvw"></div>
@@ -165,7 +168,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='2.7';
+const APP_VERSION='2.8';
 const S={ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -311,9 +314,9 @@ function render(){
   if(S.err==='nodb'){app.innerHTML='<div class="card"><h2 class="h2">'+L('Speicher nicht verfügbar','Storage not available')+'</h2><p>'+L('Dieser Browser erlaubt keinen lokalen Speicher, zum Beispiel im privaten Modus. Öffne die App normal oder vom Home-Bildschirm.','This browser does not allow local storage, for example in private mode. Open the app normally or from the home screen.')+'</p></div>';return}
   if(!S.sLoaded){app.innerHTML='<div class="card mut">'+L('Daten werden geladen …','Loading data …')+'</div>';return}
   if(!S.settings){app.innerHTML=vSetup();return}
-  const y=window.scrollY;
+  const sc=$('scr');const y=sc.scrollTop;
   app.innerHTML={home:vHome,train:vTrain,hist:vHist,prog:vProg,more:vMore}[S.view]();
-  window.scrollTo(0,y);
+  sc.scrollTop=y;
   sheetR();
   if(S.view==='train')searchR();
 }
@@ -778,7 +781,7 @@ const A={
     const photos=[];for(const f of S.photos)photos.push({id:f.id,date:f.date,pose:f.pose,t:f.t,data:await blobToData(f.blob)});
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'hypertrophie-tracker-fotos',v:1,photos})],{type:'application/json'}));
     a.download='Hypertrophie-Fotos '+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
-  view:d=>{S.view=d.v;S.sheet=null;render();scrollTo(0,0)},
+  view:d=>{S.view=d.v;S.sheet=null;render();$('scr').scrollTop=0},
   setup:()=>{S.settings={meso:{start:$('su-d').value||today(),weeks:+$('su-w').value},vol:{},mstart:{},ov:{},custom:[],activeProg:''};saveSettings();render()},
   startfree:()=>newSession(),
   pickday:()=>{S.pickDay=!S.pickDay;render()},
