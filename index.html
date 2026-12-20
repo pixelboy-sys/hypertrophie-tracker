@@ -165,7 +165,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='2.5';
+const APP_VERSION='2.6';
 const S={ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -212,30 +212,57 @@ function setsInWeek(m,date,exclSid){
   return n;
 }
 function lastTrained(m){let best=null;for(const s of S.sessions){if(!(s.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length))continue;if(!best||s.date>best)best=s.date}return best}
-function e1(set,fb){const w=set.w||0,r=set.r||0,q=set.q??fb??2;return w*(1+(r+q)/30)}
+// Körpergewichtsübungen: Anteil des Körpergewichts, der bewegt wird. Das Gewicht im Satz ist dort das Zusatzgewicht (Gürtel, Weste).
+const BWF={dips:1,klimmzug:1,chinup:1,liegestuetz:.65,bankdips:.6};
+// Körpergewicht zum Datum: letzte Messung bis dahin, sonst die erste vorhandene
+function bwAt(date){const s=measSeries('weight');if(!s.length)return null;const b=s.filter(p=>p.d<=date);return (b.length?b[b.length-1]:s[0]).v}
+// Bewegte Last eines Satzes; null, wenn eine Körpergewichtsübung ohne eingetragenes Körpergewicht
+function loadOf(ex,w,date){const f=BWF[ex];if(!f)return w||0;const bw=bwAt(date);return bw==null?null:bw*f+(w||0)}
+// Geschätztes Maximum (Epley) mit RIR: Last × (1 + (Wdh. + RIR) / 30)
+function e1(set,fb,ex,date){const l=ex?loadOf(ex,set.w,date):(set.w||0);if(l==null)return 0;const r=set.r||0,q=set.q??fb??2;return l*(1+(r+q)/30)}
+// Gewicht anzeigen; bei Körpergewichtsübungen „Eigengew. + Zusatz“
+function fw(ex,w){return BWF[ex]?L('Eigengew.','BW')+(w?' + '+fk(w)+' kg':''):fk(w)+' kg'}
 function hist(ex,exclSid){
   const out=[];for(const s of sorted()){if(s.id===exclSid)continue;for(const it of s.items||[])if(it.ex===ex&&(it.sets||[]).length)out.push({s,it})}
   return out;
 }
-function topSet(it){let b=null,bv=-1;for(const st of it.sets){const v=e1(st,it.rirT);if(v>bv){bv=v;b=st}}return b}
+function topSet(it,date){let b=null,bv=-1;for(const st of it.sets){const v=e1(st,it.rirT,it.ex,date);if(v>bv){bv=v;b=st}}return b}
 function roundStep(x,s){if(!s)return Math.round(x*2)/2;return Math.max(0,Math.round(x/s)*s)}
-function suggest(ex,sess){
-  const e=exInfo(ex);const wi=weekInfo(sess.date);const rirT=rirFor(wi);const [lo,hi]=e.r;const mid=Math.round((lo+hi)/2);
+// Vorschlag für Satz j: Vergleich mit Satz j vom letzten Mal. Ziel ist ein etwas höheres geschätztes Maximum
+// (Grundübung +1,5 %, Isolation +1 %). Geprüft werden mehrere Gewichte, jeweils mit den Wiederholungen, die beim RIR-Ziel
+// der Woche im Wiederholungsbereich liegen. Von denen, die das Ziel erreichen, nimmt die App die kleinste Gewichtsänderung:
+// erst Wiederholungen, und erst am oberen Ende mehr Gewicht. Erreicht keins das Ziel, nimmt sie den größten Fortschritt.
+// Passt gar keins (Sprung zu groß), bleibt das Gewicht und es kommen Wiederholungen dazu.
+function suggest(ex,sess,j){
+  const e=exInfo(ex);const wi=weekInfo(sess.date);const rirT=rirFor(wi);const [lo,hi]=e.r;const mid=Math.round((lo+hi)/2);const f=BWF[ex];
   const h=hist(ex,sess.id);
-  if(!h.length)return {w:null,r:mid,q:rirT,txt:L('Erstes Mal: Wähle ein Gewicht, mit dem du ca. '+mid+' Wdh. schaffst und noch '+rirT+' Wdh. im Tank hast.','First time: pick a weight you can do for about '+mid+' reps with '+rirT+' reps in reserve.')};
-  const last=h[h.length-1].it;const top=topSet(last);const lq=top.q??last.rirT??rirT;const E=e1(top,last.rirT);
-  let W,R;
-  if(wi.deload||wi.over){W=roundStep(top.w*0.9,e.s);R=Math.max(lo,top.r-2);return {w:W,r:R,q:4,txt:L('Deload: ca. 10 % leichter, weit weg vom Versagen.','Deload: about 10 % lighter, far from failure.')}}
-  if(!top.w){W=0;R=top.r+1+(lq-rirT);return {w:0,r:Math.max(1,R),q:rirT,txt:L('Körpergewicht: eine Wiederholung mehr als beim letzten Mal.','Bodyweight: one more rep than last time.')}}
-  if(top.r<lo||top.r>hi){W=roundStep(E/(1+(mid+rirT)/30),e.s);R=mid;return {w:W,r:R,q:rirT,txt:L('Aus deinem geschätzten Maximum auf den Bereich '+lo+'–'+hi+' umgerechnet.','Converted from your estimated max to the '+lo+'–'+hi+' range.')}}
-  R=top.r+1+(lq-rirT);
-  if(R<=hi){W=top.w;R=Math.max(lo,R);return {w:W,r:R,q:rirT,txt:L('Gleiches Gewicht, mehr Wiederholungen.','Same weight, more reps.')}}
-  W=top.w+e.s;R=Math.floor(30*(E/W-1)-rirT)+1;
-  if(R<lo)R=lo;if(R>hi)R=hi;
-  return {w:W,r:R,q:rirT,txt:L('Oberes Ende erreicht: +'+fk(e.s)+' kg, Wiederholungen wieder runter.','Top of the range reached: +'+fk(e.s)+' kg, reps go back down.')};
+  if(!h.length)return f?{w:0,r:mid,q:rirT,txt:L('Erstes Mal: ohne Zusatzgewicht, so viele saubere Wiederholungen, dass noch '+rirT+' im Tank sind.','First time: no added weight, as many clean reps as leave '+rirT+' in reserve.')}
+    :{w:null,r:mid,q:rirT,txt:L('Erstes Mal: Wähle ein Gewicht, mit dem du ca. '+mid+' Wdh. schaffst und noch '+rirT+' Wdh. im Tank hast.','First time: pick a weight you can do for about '+mid+' reps with '+rirT+' reps in reserve.')};
+  const last=h[h.length-1];const ls=last.it.sets;const ref=ls[Math.min(j,ls.length-1)];const qr=ref.q??last.it.rirT??rirT;
+  if(wi.deload||wi.over)return {w:roundStep((ref.w||0)*0.9,e.s),r:Math.max(lo,ref.r-2),q:4,txt:L('Deload: ca. 10 % leichter, weit weg vom Versagen.','Deload: about 10 % lighter, far from failure.')};
+  const Lref=loadOf(ex,ref.w,last.s.date);
+  // Nur Wiederholungen steigern: Übungen ohne Gewichtsschritt (z. B. Push-Ups, Bauch) oder Körpergewichtsübungen ohne eingetragenes Körpergewicht
+  if(!e.s||Lref==null||Lref<=0){const R=Math.max(1,ref.r+1+(qr-rirT));
+    return {w:ref.w||0,r:R,q:rirT,txt:Lref==null?L('Eine Wiederholung mehr. Trag unter Fortschritt → Körper dein Gewicht ein, dann rechnet die App genauer.','One more rep. Enter your weight under Progress → Body for more precise suggestions.')
+      :R>hi?L('Über dem Bereich: Mach die Übung schwerer, zum Beispiel langsamer oder mit Gewicht.','Above the range: make it harder, e.g. slower or with weight.'):L('Eine Wiederholung mehr als beim letzten Mal.','One more rep than last time.')}}
+  const E=Lref*(1+(ref.r+qr)/30);const Et=E*(1+(e.t==='c'?.015:.01));const step=e.s||2.5;
+  const bwNow=f?loadOf(ex,0,sess.date):0;const Lc=w=>f?bwNow+w:w;
+  const ideal=roundStep(Et/(1+(mid+rirT)/30)-bwNow,step);
+  const cands=new Set();for(let k=-2;k<=3;k++)cands.add(Math.round(((ref.w||0)+k*step)*100)/100);for(const k of [-1,0,1])cands.add(Math.round((ideal+k*step)*100)/100);
+  const opts=[];
+  for(const w of cands){if(w<0||Lc(w)<=0)continue;const r=Math.round(30*(Et/Lc(w)-1)-rirT);if(r<lo||r>hi)continue;
+    const Ep=Lc(w)*(1+(r+rirT)/30);if(Ep>=E*0.995)opts.push({w,r,Ep,dw:Math.abs(w-(ref.w||0))})}
+  const hit=opts.filter(o=>o.Ep>=Et*0.997).sort((a,b)=>a.dw-b.dw||a.Ep-b.Ep);
+  const best=hit[0]||opts.sort((a,b)=>b.Ep-a.Ep)[0];
+  if(!best){const R=Math.max(ref.r,ref.r+1+(qr-rirT));return {w:ref.w||0,r:R,q:rirT,txt:L('Der nächste Gewichtsschritt ist zu groß: gleiches Gewicht, mehr Wiederholungen.','The next weight step is too big: same weight, more reps.')}}
+  const dw=Math.round((best.w-(ref.w||0))*100)/100;
+  const txt=dw>0?L('+'+fk(dw)+' kg, Wiederholungen passend zum RIR-Ziel.','+'+fk(dw)+' kg, reps matched to the RIR target.')
+    :dw<0?L(fk(-dw)+' kg leichter, damit du im Bereich bleibst.',fk(-dw)+' kg lighter to stay in the range.')
+    :best.r>ref.r?L('Gleiches Gewicht, mehr Wiederholungen.','Same weight, more reps.'):L('Gleiches Gewicht und Wiederholungen, aber näher am Versagen.','Same weight and reps, but closer to failure.');
+  return {w:best.w,r:best.r,q:rirT,txt};
 }
 function stall(ex){
-  const h=hist(ex).map(x=>e1(topSet(x.it),x.it.rirT));if(h.length<5)return false;
+  const h=hist(ex).map(x=>e1(topSet(x.it,x.s.date),x.it.rirT,ex,x.s.date));if(h.length<5)return false;
   const prev=Math.max(...h.slice(0,-3)),rec=Math.max(...h.slice(-3));return rec<=prev*1.005;
 }
 function replan(s){
@@ -350,18 +377,19 @@ function vTrain(){
   const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
   let h='<div class="row sp" style="margin:2px 2px 10px"><h2 style="font-size:26px">'+(p?esc(p.days[s.day]?.name||L('Programmtag','Program day')):L('Freies Training','Free workout'))+'</h2><span class="mut sm">'+fdate(s.date)+'</span></div>';
   s.items.forEach((it,i)=>{
-    const e=exInfo(it.ex);const sg=suggest(it.ex,s);const h0=hist(it.ex,s.id);const last=h0.length?h0[h0.length-1]:null;
-    const key=s.id+'-'+i;const ls=(it.sets||[]).slice(-1)[0];const dr=S.drafts[key]||(ls?{w:ls.w,r:ls.r,q:ls.q??''}:{});
+    const e=exInfo(it.ex);const n0=(it.sets||[]).length;const nS=Math.max(it.plan||0,n0+1);const sgs=Array.from({length:nS},(_,j)=>suggest(it.ex,s,j));const sg=sgs[n0];const h0=hist(it.ex,s.id);const last=h0.length?h0[h0.length-1]:null;const f=BWF[it.ex];
+    const key=s.id+'-'+i;const dr=S.drafts[key]||{};
     const pl=it.plan??0;const n=(it.sets||[]).length;
     h+='<div class="card ex"><div class="row sp"><div><h3>'+esc(e.n)+'</h3><div class="sm mut">'+esc(mn(e.m))+' · '+(e.t==='c'?L('Grundübung','Compound'):L('Isolation','Isolation'))+'</div></div>'+
       '<div class="row"><button class="btn s" data-a="exsheet" data-ex="'+esc(it.ex)+'">'+e.r[0]+'–'+e.r[1]+' '+L('Wdh.','reps')+'</button><button class="btn s d" data-a="rmitem" data-i="'+i+'" aria-label="'+L('Übung entfernen','Remove exercise')+'">✕</button></div></div>'+
       recoCard(s,i)+
-      '<div class="sug">'+L('Vorschlag: ','Suggestion: ')+(sg.w==null?'':fk(sg.w)+' kg × ')+sg.r+' '+L('Wdh.','reps')+' · '+sg.q+' RIR<div class="sm" style="font-weight:500">'+esc(sg.txt)+'</div></div>'+
-      (last?'<div class="sm mut">'+L('Letztes Mal','Last time')+' ('+fdate(last.s.date)+'): '+last.it.sets.map(x=>fk(x.w)+'×'+x.r+(x.q!=null?' @'+x.q:'')).join(', ')+'</div>':'')+
+      '<div class="sug">'+L('Vorschlag','Suggestion')+sgs.map((x,j)=>j<n0?'':'<div style="'+(j===n0?'':'font-weight:500;opacity:.75')+'">'+L('Satz ','Set ')+(j+1)+': '+(x.w==null?'? kg':esc(fw(it.ex,x.w)))+' × '+x.r+' · '+x.q+' RIR</div>').join('')+'<div class="sm" style="font-weight:500;margin-top:4px">'+esc(sg.txt)+'</div></div>'+
+      (f?'<div class="sm mut">'+(bwAt(s.date)!=null?L('Eigengewicht: ','Bodyweight: ')+fk(bwAt(s.date))+' kg · '+L('ins Feld kommt nur das Zusatzgewicht','only enter the added weight'):L('Kein Körpergewicht eingetragen (Fortschritt → Körper)','No bodyweight entered (Progress → Body)'))+'</div>':'')+
+      (last?'<div class="sm mut">'+L('Letztes Mal','Last time')+' ('+fdate(last.s.date)+'): '+last.it.sets.map(x=>esc(fw(it.ex,x.w))+' × '+x.r+(x.q!=null?' @'+x.q:'')).join(', ')+'</div>':'')+
       (stall(it.ex)?'<div class="sm" style="color:var(--acc);font-weight:600">'+L('Seit 3 Einheiten kein Fortschritt. Wiederholungsbereich wechseln oder Übung tauschen?','No progress for 3 sessions. Change the rep range or swap the exercise?')+'</div>':'')+
       '<div class="row sp" style="margin-top:6px"><span class="sm">'+(it.plan==null?'<b>'+n+'</b> '+L('Sätze · Messwoche: so viele, wie sich gut anfühlt','sets · Baseline week: as many as feel good'):'<b>'+n+'</b> / '+pl+' '+L('Sätze geplant','sets planned')+(pl===0&&n===0?L(' · Wochenziel schon erreicht',' · Weekly target already reached'):''))+'</span><span class="row"><button class="btn s" data-a="plan" data-i="'+i+'" data-d="-1" aria-label="'+L('Weniger Sätze','Fewer sets')+'">−</button><button class="btn s" data-a="plan" data-i="'+i+'" data-d="1" aria-label="'+L('Mehr Sätze','More sets')+'">+</button></span></div>'+
-      (it.sets||[]).map((x,j)=>'<div class="logrow"><b>'+(j+1)+'</b><span>'+fk(x.w)+' kg × '+x.r+(x.q!=null?' · '+x.q+' RIR':'')+'</span><button class="btn s" data-a="rmset" data-i="'+i+'" data-j="'+j+'" aria-label="'+L('Satz löschen','Delete set')+'">'+L('Löschen','Delete')+'</button></div>').join('')+
-      '<div class="inrow"><div><label for="w-'+i+'">kg</label><input class="n" id="w-'+i+'" inputmode="decimal" data-k="'+key+'" data-f="w" value="'+esc(dr.w??(sg.w??''))+'"></div>'+
+      (it.sets||[]).map((x,j)=>'<div class="logrow"><b>'+(j+1)+'</b><span>'+esc(fw(it.ex,x.w))+' × '+x.r+(x.q!=null?' · '+x.q+' RIR':'')+'</span><button class="btn s" data-a="rmset" data-i="'+i+'" data-j="'+j+'" aria-label="'+L('Satz löschen','Delete set')+'">'+L('Löschen','Delete')+'</button></div>').join('')+
+      '<div class="inrow"><div><label for="w-'+i+'">'+(f?L('+ kg','+ kg'):'kg')+'</label><input class="n" id="w-'+i+'" inputmode="decimal" data-k="'+key+'" data-f="w" value="'+esc(dr.w??(sg.w??''))+'"></div>'+
       '<div><label for="r-'+i+'">'+L('Wdh.','Reps')+'</label><input class="n" id="r-'+i+'" inputmode="numeric" data-k="'+key+'" data-f="r" value="'+esc(dr.r??sg.r)+'"></div>'+
       '<div><label for="q-'+i+'">RIR</label><select class="n" id="q-'+i+'" data-k="'+key+'" data-f="q">'+['','0','1','2','3','4','5'].map(v=>'<option value="'+v+'"'+(String(dr.q??sg.q)===v?' selected':'')+'>'+(v===''?'?':v)+'</option>').join('')+'</select></div>'+
       '<button class="btn p" data-a="log" data-i="'+i+'">'+L('Satz','Set')+' ✓</button></div></div>';
@@ -393,7 +421,7 @@ function vLog(){
   if(!ss.length)return '<div class="card mut">'+L('Noch keine abgeschlossenen Trainings.','No finished workouts yet.')+'</div>';
   return ss.slice(0,120).map(s=>{const wi=weekInfo(s.date);const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
     return '<div class="card"><div class="row sp"><b>'+fdate(s.date)+'</b><span class="sm mut">'+(p?esc(p.days[s.day]?.name||''):L('Frei','Free'))+' · '+L('Woche ','Week ')+wi.w+'</span></div>'+
-    (s.items||[]).map(it=>'<div class="sm"><button class="btn s" style="border:0;padding:2px 0;min-height:32px;background:none;text-decoration:underline" data-a="exsheet" data-ex="'+esc(it.ex)+'">'+esc(exInfo(it.ex).n)+'</button>: '+it.sets.map(x=>fk(x.w)+'×'+x.r).join(', ')+'</div>').join('')+
+    (s.items||[]).map(it=>'<div class="sm"><button class="btn s" style="border:0;padding:2px 0;min-height:32px;background:none;text-decoration:underline" data-a="exsheet" data-ex="'+esc(it.ex)+'">'+esc(exInfo(it.ex).n)+'</button>: '+it.sets.map(x=>esc(fw(it.ex,x.w))+' × '+x.r).join(', ')+'</div>').join('')+
     '<div class="row" style="margin-top:6px"><button class="btn s d" data-a="delsess" data-id="'+esc(s.id)+'">'+L('Training löschen','Delete workout')+'</button></div></div>'}).join('');
 }
 /* ---------- Fortschritt: Kraft, Körper, Fotos ---------- */
@@ -406,7 +434,7 @@ const measInfo=k=>MEAS().flatMap(g=>g[1]).find(x=>x[0]===k);
 const POSES=()=>[['front',L('Vorne','Front')],['side',L('Seite','Side')],['back',L('Hinten','Back')]];
 const purl={};const photoUrl=ph=>purl[ph.id]||(purl[ph.id]=URL.createObjectURL(ph.blob));
 function measSeries(k){return [...S.measures].filter(m=>m.v&&m.v[k]!=null).sort((a,b)=>a.date<b.date?-1:1).map(m=>({d:m.date,v:m.v[k]}))}
-function exSeries(id){return hist(id).map(x=>({d:x.s.date,v:Math.round(e1(topSet(x.it),x.it.rirT)*10)/10}))}
+function exSeries(id){return hist(id).map(x=>({d:x.s.date,v:Math.round(e1(topSet(x.it,x.s.date),x.it.rirT,id,x.s.date)*10)/10}))}
 function spark(pts){if(pts.length<2)return '';const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),r=mx-mn||1;
   return '<svg viewBox="0 0 100 28" class="chart" style="height:28px" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke" points="'+pts.map((p,i)=>(i/(pts.length-1)*100).toFixed(1)+','+(26-(p.v-mn)/r*24).toFixed(1)).join(' ')+'"/></svg>'}
 // Kraft: mehr ist besser (grün/rot). Körpermaße: ob mehr oder weniger gut ist, hängt vom Ziel ab, daher neutral.
@@ -534,7 +562,7 @@ function vMore(){
   return h;
 }
 function exSheet(id){
-  const e=exInfo(id);const h0=hist(id);const vals=h0.map(x=>({d:x.s.date,v:e1(topSet(x.it),x.it.rirT),rg:(x.it.rg||e.r).join('–'),pump:x.s.feedback&&x.s.feedback[e.m]?x.s.feedback[e.m].pump:null})).slice(-12);
+  const e=exInfo(id);const h0=hist(id);const vals=h0.map(x=>({d:x.s.date,v:e1(topSet(x.it,x.s.date),x.it.rirT,id,x.s.date),rg:(x.it.rg||e.r).join('–'),pump:x.s.feedback&&x.s.feedback[e.m]?x.s.feedback[e.m].pump:null})).slice(-12);
   const mx=Math.max(1,...vals.map(v=>v.v));
   const grp={};for(const x of h0){const k=(x.it.rg||e.r).join('–');const g=grp[k]||(grp[k]={n:0,p:0,pn:0});g.n++;const f=x.s.feedback&&x.s.feedback[e.m];if(f){g.p+=f.pump;g.pn++}}
   return '<h2>'+esc(e.n)+'</h2><div class="sm mut">'+esc(mn(e.m))+' · '+(e.t==='c'?L('Grundübung','Compound'):'Isolation')+'</div>'+
@@ -763,7 +791,7 @@ const A={
     if(r==null||r<=0){toast(L('Bitte Wiederholungen eintragen.','Please enter reps.'));return}
     const e=exInfo(it.ex);if(!it.sets.length)it.rg=[e.r[0],e.r[1]];
     it.sets.push({w:w??0,r:Math.round(r),q:qv===''?null:+qv});saveSess(s);
-    S.drafts[s.id+'-'+i]={w:$('w-'+i).value,r:$('r-'+i).value,q:qv};render()},
+    delete S.drafts[s.id+'-'+i];render()},
   rmset:d=>{const s=active();s.items[+d.i].sets.splice(+d.j,1);saveSess(s);render()},
   reco:d=>{const s=active();const m=d.m,k=+d.k;const prev=S.sessions.find(x=>x.id===d.pid);const fb=prev&&prev.feedback&&prev.feedback[m];
     const wi=weekInfo(s.date);const cur=baseFor(m,s.date);let dd=delta(k,fb);if(wi.deload||wi.over||cur==null)dd=0;
