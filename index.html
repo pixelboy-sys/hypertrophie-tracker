@@ -23,7 +23,10 @@ html{touch-action:manipulation}
 /* Fester App-Rahmen in Bildschirmhöhe: oben scrollt #scr, unten sitzt die Navigation als fester Teil des Rahmens.
    Kein position:fixed für die Navigation, weil Safari auf dem Home-Bildschirm fixierte Leisten verrutschen lässt. */
 html,body{height:100%}
-body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+/* Falls unten doch ein Streifen frei bleibt, hat er die Farbe der Navigation */
+html{background:var(--band)}
+/* --app-h setzt das Skript: auf dem iPhone-Home-Bildschirm ist 100dvh um die Statusleiste zu kurz */
+body{margin:0;height:100vh;height:100dvh;height:var(--app-h,100dvh);display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
 #scr{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
 button,input,select{font:inherit;color:inherit}
@@ -168,7 +171,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='2.8';
+const APP_VERSION='2.9';
 const S={ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -893,6 +896,17 @@ document.addEventListener('change',ev=>{const t=ev.target;
       for(const p of j.programs||[]){if(!p.id)continue;const i=S.programs.findIndex(x=>x.id===p.id);if(i>=0)S.programs[i]=p;else S.programs.push(p);saveProg(p)}
       for(const m of j.measures||[]){if(!m.id)continue;const i=S.measures.findIndex(x=>x.id===m.id);if(i>=0)S.measures[i]=m;else S.measures.push(m);persist('measures',m.id,m)}
       toast(L('Backup eingespielt.','Backup restored.'));render()})});t.value=''}});
+
+/* ---------- Rahmenhöhe ---------- */
+// Safari rechnet in einer App vom Home-Bildschirm die Bildschirmhöhe ohne die Statusleiste, obwohl die App darunter
+// gezeichnet wird. Dann bleibt unten ein Streifen frei. In dem Fall nimmt die App die echte Bildschirmhöhe.
+function fitFrame(){
+  const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  const portrait=innerHeight>=innerWidth;
+  const full=standalone?(portrait?Math.max(screen.height,screen.width):Math.min(screen.height,screen.width)):0;
+  document.documentElement.style.setProperty('--app-h',Math.max(innerHeight,full)+'px');
+}
+fitFrame();addEventListener('resize',fitFrame);addEventListener('orientationchange',()=>setTimeout(fitFrame,300));
 
 /* ---------- Tastatur ---------- */
 // Auf dem iPhone schiebt sich die Tastatur über das Fenster. Das Fenster wird deshalb auf den sichtbaren Bereich über der
