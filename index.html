@@ -171,7 +171,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='2.9';
+const APP_VERSION='3.0';
 const S={ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -253,10 +253,12 @@ function suggest(ex,sess,j){
       :R>hi?L('Über dem Bereich: Mach die Übung schwerer, zum Beispiel langsamer oder mit Gewicht.','Above the range: make it harder, e.g. slower or with weight.'):L('Eine Wiederholung mehr als beim letzten Mal.','One more rep than last time.')}}
   const E=Lref*(1+(ref.r+qr)/30);const Et=E*(1+(e.t==='c'?.015:.01));const step=e.s||2.5;
   const bwNow=f?loadOf(ex,0,sess.date):0;const Lc=w=>f?bwNow+w:w;
-  const ideal=roundStep(Et/(1+(mid+rirT)/30)-bwNow,step);
+  // Ideales Gewicht für die Mitte des Bereichs, in ganzen Schritten ab deinem letzten Gewicht (deine Hanteln haben z. B. 4,5 / 5,5 / 6,5 kg)
+  const ideal=(ref.w||0)+Math.round((Et/(1+(mid+rirT)/30)-bwNow-(ref.w||0))/step)*step;
   const cands=new Set();for(let k=-2;k<=3;k++)cands.add(Math.round(((ref.w||0)+k*step)*100)/100);for(const k of [-1,0,1])cands.add(Math.round((ideal+k*step)*100)/100);
   const opts=[];
-  for(const w of cands){if(w<0||Lc(w)<=0)continue;const r=Math.round(30*(Et/Lc(w)-1)-rirT);if(r<lo||r>hi)continue;
+  for(const w of cands){if(w<0||Lc(w)<=0)continue;// Aufrunden: so viele Wiederholungen, dass das Ziel sicher erreicht wird (Abrunden ergab bei kleinen Gewichten keinen Fortschritt)
+    const r=Math.ceil(30*(Et/Lc(w)-1)-rirT-1e-9);if(r<lo||r>hi)continue;
     const Ep=Lc(w)*(1+(r+rirT)/30);if(Ep>=E*0.995)opts.push({w,r,Ep,dw:Math.abs(w-(ref.w||0))})}
   const hit=opts.filter(o=>o.Ep>=Et*0.997).sort((a,b)=>a.dw-b.dw||a.Ep-b.Ep);
   const best=hit[0]||opts.sort((a,b)=>b.Ep-a.Ep)[0];
@@ -264,7 +266,9 @@ function suggest(ex,sess,j){
   const dw=Math.round((best.w-(ref.w||0))*100)/100;
   const txt=dw>0?L('+'+fk(dw)+' kg, Wiederholungen passend zum RIR-Ziel.','+'+fk(dw)+' kg, reps matched to the RIR target.')
     :dw<0?L(fk(-dw)+' kg leichter, damit du im Bereich bleibst.',fk(-dw)+' kg lighter to stay in the range.')
-    :best.r>ref.r?L('Gleiches Gewicht, mehr Wiederholungen.','Same weight, more reps.'):L('Gleiches Gewicht und Wiederholungen, aber näher am Versagen.','Same weight and reps, but closer to failure.');
+    :best.r>ref.r?L('Gleiches Gewicht, mehr Wiederholungen.','Same weight, more reps.')
+    :rirT<qr?L('Gleiches Gewicht und Wiederholungen, aber eine Wiederholung weniger im Tank: Das RIR-Ziel ist diese Woche niedriger.','Same weight and reps, but one rep less in reserve: the RIR target is lower this week.')
+    :L('Gleiches Gewicht und Wiederholungen wie letztes Mal.','Same weight and reps as last time.');
   return {w:best.w,r:best.r,q:rirT,txt};
 }
 function stall(ex){
