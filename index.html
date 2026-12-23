@@ -171,7 +171,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.1';
+const APP_VERSION='3.2';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -457,7 +457,7 @@ function exSeries(id){return hist(id).map(x=>({d:x.s.date,v:Math.round(e1(topSet
 function spark(pts){if(pts.length<2)return '';const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),r=mx-mn||1;
   return '<svg viewBox="0 0 100 28" class="chart" style="height:28px" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke" points="'+pts.map((p,i)=>(i/(pts.length-1)*100).toFixed(1)+','+(26-(p.v-mn)/r*24).toFixed(1)).join(' ')+'"/></svg>'}
 // Kraft: mehr ist besser (grün/rot). Körpermaße: ob mehr oder weniger gut ist, hängt vom Ziel ab, daher neutral.
-function chg(pts,unit,neutral){if(pts.length<2)return '';const d=Math.round((pts[pts.length-1].v-pts[0].v)*10)/10;return '<span class="'+(neutral?'':d>0?'up':d<0?'dn':'mut')+'">'+(d>0?'+':'')+fk(d)+' '+unit+'</span>'}
+function chg(pts,unit,neutral){if(pts.length<2)return '';const d=Math.round((pts[pts.length-1].v-pts[0].v)*10)/10;return '<span class="'+(neutral?'':d>0?'up':d<0?'dn':'mut')+'">'+(d>0?'+':d===0?'±':'')+fk(d)+' '+unit+'</span>'}
 // Großer Graph: Datum auf der x-Achse; Tage mit Fotos bekommen unten einen Punkt, der das Foto öffnet
 function bigChart(pts,unit,withPhotos){
   if(!pts.length)return '<p class="mut">'+L('Noch keine Daten.','No data yet.')+'</p>';
@@ -482,15 +482,20 @@ function vHist(){
 function vStr(){
   const ids=[...new Set(sorted().filter(s=>s.status==='fertig').reverse().flatMap(s=>(s.items||[]).map(it=>it.ex)))];
   if(!ids.length)return '<div class="card mut">'+L('Noch keine abgeschlossenen Trainings.','No finished workouts yet.')+'</div>';
-  let h='<p class="sm mut" style="margin:0 2px 8px">'+L('Geschätztes Maximum (1RM) pro Übung, zuletzt trainierte oben. Tippe für den großen Graphen.','Estimated max (1RM) per exercise, most recent first. Tap for the big chart.')+'</p><div class="tiles">';
-  h+=ids.map(id=>{const pts=exSeries(id).filter(p=>p.v>0);const last=pts[pts.length-1];
-    return '<button class="tile" data-a="chart" data-k="ex" data-id="'+esc(id)+'"><div class="sm"><b>'+esc(exInfo(id).n)+'</b></div><div class="v">'+(last?fk(last.v)+' kg':'–')+'</div><div class="sm">'+(pts.length>1?chg(pts,'kg'):L('1 Einheit','1 session'))+'</div>'+spark(pts)+'</button>'}).join('')+'</div>';
-  // Sätze pro Muskel und Mesozyklus-Woche
-  const wi=weekInfo();const W=Math.max(1,Math.min(wi.w,wi.N+1));const rows=MUS.map(M=>({M,v:Array.from({length:W},(_,k)=>setsInWeekNo(M.id,k+1))})).filter(r=>r.v.some(x=>x));
-  if(rows.length){const mx=Math.max(...rows.flatMap(r=>r.v));
-    h+='<h2 class="h2" style="margin-top:18px">'+L('Sätze pro Woche','Sets per week')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Ein Balken pro Woche dieses Mesozyklus.','One bar per week of this mesocycle.')+'</p>'+
-      rows.map(r=>'<div class="row" style="flex-wrap:nowrap;margin:6px 0"><span class="sm" style="width:118px;flex:none">'+esc(mn(r.M.id))+'</span><div style="display:flex;gap:3px;align-items:flex-end;height:30px;flex:1">'+
-        r.v.map((x,k)=>'<div title="'+L('Woche ','Week ')+(k+1)+'" style="flex:1;background:'+(k===W-1?'var(--acc)':'var(--line)')+';height:'+Math.max(2,x/mx*30)+'px;border-radius:3px"></div>').join('')+'</div><b class="sm" style="width:26px;text-align:right">'+r.v[W-1]+'</b></div>').join('')+'</div>';}
+  const ms=S.settings.meso.start;
+  let h='<p class="sm mut" style="margin:0 2px 8px">'+L('<b>1RM</b> ist dein geschätztes Maximum: das Gewicht, das du theoretisch genau einmal schaffen würdest, berechnet aus Gewicht, Wiederholungen und RIR. Die Veränderung bezieht sich auf diesen Mesozyklus. Zuletzt trainierte Übungen stehen oben, tippe für den ganzen Verlauf.',
+    '<b>1RM</b> is your estimated max: the weight you could theoretically lift exactly once, calculated from weight, reps and RIR. The change refers to this mesocycle. Most recently trained exercises are at the top, tap for the full history.')+'</p><div class="tiles">';
+  h+=ids.map(id=>{const all=exSeries(id).filter(p=>p.v>0);const pts=all.filter(p=>p.d>=ms);const last=all[all.length-1];
+    const sub=pts.length>1?chg(pts,'kg')+' '+L('seit ','since ')+esc(fdate(pts[0].d)):pts.length===1?L('Verlauf ab dem 2. Training','Trend from the 2nd session'):L('In diesem Mesozyklus noch nicht trainiert','Not trained this mesocycle yet');
+    return '<button class="tile" data-a="chart" data-k="ex" data-id="'+esc(id)+'"><div class="sm"><b>'+esc(exInfo(id).n)+'</b></div><div class="v">'+(last?fk(last.v)+' kg':'–')+' <span class="sm mut" style="font-family:Barlow,sans-serif;font-weight:600">1RM</span></div><div class="sm">'+sub+'</div>'+(pts.length>1?spark(pts):'')+'</button>'}).join('')+'</div>';
+  // Sätze dieser Woche gegen das Wochenziel, darunter klein die Vorwochen dieses Mesozyklus
+  const wi=weekInfo();const W=Math.max(1,Math.min(wi.w,wi.N+1));
+  const rows=MUS.map(M=>({M,T:targetFor(M.id),done:setsInWeekNo(M.id,W),prev:Array.from({length:W-1},(_,k)=>setsInWeekNo(M.id,k+1))})).filter(r=>r.done||r.prev.some(x=>x));
+  if(rows.length){
+    h+='<h2 class="h2" style="margin-top:18px">'+L('Sätze diese Woche','Sets this week')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Sätze pro Muskel in Woche '+W+' im Vergleich zu deinem Wochenziel. Darunter die Vorwochen dieses Mesozyklus.','Sets per muscle in week '+W+' compared to your weekly target. Below: the previous weeks of this mesocycle.')+'</p>'+
+      rows.map(r=>'<div class="mus" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto"><div><b>'+esc(mn(r.M.id))+'</b>'+(r.prev.length?'<div class="sm mut">'+r.prev.map((x,k)=>L('W','W')+(k+1)+': '+x).join(' · ')+'</div>':'')+'</div>'+
+        (r.T==null?'<div class="sm mut">'+L('Messwoche','Baseline week')+'</div>':'<div class="bar"><i class="'+(r.done>=r.T?'full':'')+'" style="width:'+clamp(r.done/r.T*100,0,100)+'%"></i></div>')+
+        '<div class="sm"><b>'+r.done+'</b>'+(r.T==null?' '+(r.done===1?L('Satz','set'):L('Sätze','sets')):' / '+r.T+' '+L('Sätze','sets'))+'</div></div>').join('')+'</div>';}
   return h;
 }
 function vBody(){
