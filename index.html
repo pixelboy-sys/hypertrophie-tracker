@@ -171,7 +171,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.2';
+const APP_VERSION='3.3';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -253,9 +253,8 @@ function suggest(ex,sess,j,choice){
     return {w:ref.w||0,r:R,q:rirT,txt:Lref==null?L('Eine Wiederholung mehr. Trag unter Fortschritt → Körper dein Gewicht ein, dann rechnet die App genauer.','One more rep. Enter your weight under Progress → Body for more precise suggestions.')
       :R>hi?L('Über dem Bereich: Mach die Übung schwerer, zum Beispiel langsamer oder mit Gewicht.','Above the range: make it harder, e.g. slower or with weight.'):L('Eine Wiederholung mehr als beim letzten Mal.','One more rep than last time.')}}
   // Regeln: 1) Bei gleichem Gewicht immer mindestens +1 Wiederholung gegenüber demselben Satz vom letzten Mal.
-  // 2) Das darf über den Bereich hinausgehen, solange das nächste Gewicht noch zu schwer ist.
-  // 3) Schaffst du mit dem nächsten Gewicht das untere Ende des Bereichs, geht das Gewicht hoch.
-  //    Schaffst du dort etwa 80 % des unteren Endes, darfst du wählen: Gewicht hoch (vorausgewählt) oder weiter Wiederholungen.
+  // 2) Würde das über das obere Ende des Bereichs gehen: Schaffst du mit dem nächsten Gewicht das untere Ende, geht das Gewicht hoch.
+  // 3) Sonst darfst du wählen: Gewicht hoch (vorausgewählt, dann unter dem Bereich) oder weiter Wiederholungen über den Bereich hinaus.
   // Grundlage ist das geschätzte Maximum (Epley mit deinem eingetragenen RIR) plus 1,5 % (Grundübung) bzw. 1 % (Isolation).
   const E=Lref*(1+(ref.r+qr)/30);const Et=E*(1+(e.t==='c'?.015:.01));const step=e.s;
   const bwNow=f?loadOf(ex,0,sess.date):0;const Lc=w=>f?bwNow+w:w;
@@ -268,32 +267,43 @@ function suggest(ex,sess,j,choice){
     return same}
   if(r0<=hi)return same;
   // Oberes Ende überschritten: nächstes Gewicht prüfen
-  const thr=Math.max(lo-2,Math.ceil(lo*0.8));
   for(let k=1;k<=3;k++){const w=Math.round((w0+k*step)*100)/100;const r=repsAt(w);
     if(r>=lo)return {w,r:Math.min(r,hi),q:rirT,txt:L('+'+fk(k*step)+' kg, dafür weniger Wiederholungen.','+'+fk(k*step)+' kg, fewer reps instead.')};}
-  const w1=Math.round((w0+step)*100)/100;const r1=repsAt(w1);
-  if(r1>=thr){const up={w:w1,r:r1,q:rirT,txt:L('+'+fk(step)+' kg, dafür etwas unter dem Bereich. Damit arbeitest du dich wieder hoch.','+'+fk(step)+' kg, slightly below the range. You work your way back up from there.')};
-    const alt={...same,txt:L('Gleiches Gewicht, weiter über Wiederholungen steigern.','Same weight, keep progressing with reps.')};
-    return choice==='r'?{...alt,choice:'r',alt:up}:{...up,choice:'w',alt}}
-  return {...same,txt:L('Gleiches Gewicht, mehr Wiederholungen. Das nächste Gewicht ist noch zu schwer für mindestens '+thr+' Wiederholungen.','Same weight, more reps. The next weight is still too heavy for at least '+thr+' reps.')};
+  const w1=Math.round((w0+step)*100)/100;const r1=Math.max(1,repsAt(w1));
+  const up={w:w1,r:r1,q:rirT,txt:L('+'+fk(step)+' kg: Damit landest du unter dem Bereich '+lo+'–'+hi+' und arbeitest dich wieder hoch.','+'+fk(step)+' kg: this puts you below the '+lo+'–'+hi+' range and you work your way back up.')};
+  const alt={...same,txt:L('Gleiches Gewicht, weiter über Wiederholungen steigern, auch über '+hi+' hinaus.','Same weight, keep progressing with reps, even beyond '+hi+'.')};
+  return choice==='r'?{...alt,choice:'r',alt:up}:{...up,choice:'w',alt};
 }
 function stall(ex){
   const h=hist(ex).map(x=>e1(topSet(x.it,x.s.date),x.it.rirT,ex,x.s.date));if(h.length<5)return false;
   const prev=Math.max(...h.slice(0,-3)),rec=Math.max(...h.slice(-3));return rec<=prev*1.005;
 }
+// Geplante Sätze pro Übung. Kein Nachholen: Sätze, die in früheren Trainings der Woche gefehlt haben, kommen nicht dazu.
+// Mit Programm: Grundlage sind die Sätze aus dem Programm. Der Unterschied zwischen Wochenziel und Programm-Wochensätzen
+// (aus dem Feedback, ±1–2) wird auf die Vorkommen des Muskels im Programm verteilt, in der Reihenfolge der Tage.
+// Ohne Programm: Wochenziel geteilt durch die Zahl der Trainings, in denen der Muskel letzte Woche vorkam.
 function replan(s){
   const by={};
   (s.items||[]).forEach((it,i)=>{const m=exInfo(it.ex).m;(by[m]=by[m]||[]).push(i)});
+  const prog=s.prog?S.programs.find(x=>x.id===s.prog):null;const wk=weekInfo(s.date).w;
   for(const m in by){
-    const T=targetFor(m,s.date);const other=setsInWeek(m,s.date,s.id);
-    const loggedHere=by[m].reduce((a,i)=>a+(s.items[i].sets||[]).length,0);
+    const T=targetFor(m,s.date);
     const pend=by[m].filter(i=>!(s.items[i].sets||[]).length&&!s.items[i].manual);
     if(!pend.length)continue;
     if(T==null){pend.forEach(i=>s.items[i].plan=s.items[i].pp??null);continue}
-    const fixed=by[m].filter(i=>!pend.includes(i)).reduce((a,i)=>a+Math.max((s.items[i].sets||[]).length,s.items[i].plan||0),0)-loggedHere;
-    let budget=Math.min(T-other-loggedHere-fixed,Math.max(2,Math.ceil(T/2))-loggedHere-fixed);
-    budget=Math.max(0,budget);
-    const k=pend.length;pend.forEach((i,j)=>{s.items[i].plan=budget?Math.max(1,Math.floor(budget/k)+(j<budget%k?1:0)):0});
+    const occ=prog?prog.days.flatMap((d,di)=>d.ex.map(pex).filter(x=>exInfo(x.ex).m===m).map(x=>({di,ex:x.ex,sets:x.sets||3}))):[];
+    const fromProg=pend.filter(i=>s.items[i].pp!=null);
+    if(occ.length){const P=occ.reduce((a,o)=>a+o.sets,0);const extra=T-P;const n=occ.length;const base=Math.floor(extra/n),rem=extra-base*n;
+      for(const i of fromProg){const k=occ.findIndex(o=>o.di===s.day&&o.ex===s.items[i].ex);
+        s.items[i].plan=Math.max(1,s.items[i].pp+base+(k>=0&&k<rem?1:0))}}
+    // Übungen ohne Programm-Sätze (freies Training oder dazugenommen): Anteil pro Training aus der Trainingshäufigkeit
+    const free=pend.filter(i=>!occ.length||s.items[i].pp==null);if(!free.length)continue;
+    const inWeek=w=>sorted().filter(x=>x.id!==s.id&&weekInfo(x.date).w===w&&(x.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length));
+    const freq=Math.max(1,inWeek(wk-1).length||2);
+    const idx=inWeek(wk).filter(x=>(x.start||0)<(s.start||0)).length;
+    const doneHere=by[m].filter(i=>!free.includes(i)).reduce((a,i)=>a+Math.max((s.items[i].sets||[]).length,s.items[i].plan||0),0);
+    const share=Math.floor(T/freq)+(idx<T%freq?1:0);const budget=Math.max(0,share-doneHere);
+    const k=free.length;free.forEach((i,j)=>{s.items[i].plan=budget?Math.max(1,Math.floor(budget/k)+(j<budget%k?1:0)):0});
   }
 }
 
