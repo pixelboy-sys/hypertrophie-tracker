@@ -150,7 +150,7 @@ const LIB=[
 ['kabelcrunch','Cable Crunch','bauch','i',10,20,2.5,'Crunch am Kabel'],['abwheel','Ab Wheel Rollout','bauch','i',8,15,0,'Ab-Wheel'],
 ['konzentration','Concentration Curl','bizeps','i',10,15,1,'Konzentrationscurls (Kurzhantel)'],['kabel_curl_liegend','Lying Cable Curl','bizeps','i',10,15,2.5,'Liegende Kabel-Curls (Kabelzug oben)'],
 ['fly_flach','Dumbbell Fly','brust','i',10,15,2,'Fliegende (Kurzhanteln, flache Bank)'],['fly_schraeg','Incline Dumbbell Fly','brust','i',10,15,2,'Fliegende (Kurzhanteln, Schrägbank)'],
-['waden_einbein','Single-Leg Calf Raise','waden','i',15,20,0,'Wadenheben einbeinig (Körpergewicht)'],['shrugs_kh','Dumbbell Shrug','nacken','i',10,15,2,'Shrugs (Kurzhanteln)'],['beinheben','Hanging Leg Raise','bauch','i',10,20,0,'Beinheben hängend'],
+['waden_einbein','Single-Leg Calf Raise','waden','i',15,20,2,'Wadenheben einbeinig (Körpergewicht)'],['shrugs_kh','Dumbbell Shrug','nacken','i',10,15,2,'Shrugs (Kurzhanteln)'],['beinheben','Hanging Leg Raise','bauch','i',10,20,1,'Beinheben hängend'],
 ['liegestuetz','Push-Up','brust','c',8,20,0,'Liegestütz'],['cable_fly_einarm','Single-Arm Cable Fly','brust','i',12,20,1.25,'Cable Fly einarmig'],['cable_fly_low','Low-to-High Cable Fly','brust','i',12,20,1.25,'Cable Fly von unten nach oben'],['chinup','Chin-Ups','ruecken','c',6,12,2.5,'Klimmzüge Untergriff'],['row_chest_kh','Chest-Supported Dumbbell Row','ruecken','c',8,12,2,'Rudern auf der Schrägbank (Kurzhanteln)'],['tbar','T-Bar Row','ruecken','c',8,12,2.5,'T-Bar-Rudern'],['row_ma','Machine Row','ruecken','c',8,12,5,'Rudermaschine'],['lat_einarm','Single-Arm Cable Pulldown','ruecken','i',10,15,1.25,'Latzug einarmig'],['lean_lat','Lean-Away Cable Lateral Raise','seite','i',12,20,1.25,'Seitheben am Kabel zur Seite gelehnt'],['arnold','Arnold Press','vorne','c',8,12,2,'Arnold-Press'],['sp_ma','Machine Shoulder Press','vorne','c',8,12,5,'Schulterpresse (Maschine)'],['rev_fly_kabel','Cable Reverse Fly','hinten','i',12,20,1.25,'Reverse Fly am Kabel'],['bayes','Bayesian Cable Curl','bizeps','i',10,15,1.25,'Bayesian Curl am Kabel'],['spider','Spider Curl','bizeps','i',10,15,1,'Spider Curl'],['reverse_curl','Reverse Curl','bizeps','i',10,15,2.5,'Curls im Obergriff'],['rope_hammer','Cable Rope Hammer Curl','bizeps','i',10,15,2.5,'Hammercurl am Kabel mit Seil'],['kh_overhead','Dumbbell Overhead Triceps Extension','trizeps','i',10,15,2,'Trizepsstrecken über Kopf (Kurzhantel)'],['kickback','Cable Triceps Kickback','trizeps','i',12,20,1.25,'Trizeps-Kickback am Kabel'],['pushdown_einarm','Single-Arm Triceps Pushdown','trizeps','i',12,20,1.25,'Trizepsdrücken einarmig'],['bankdips','Bench Dips','trizeps','c',10,20,0,'Dips an der Bank'],['goblet','Goblet Squat','quad','c',8,15,2,'Goblet Squat (Kurzhantel)'],['frontsquat','Front Squat','quad','c',6,10,2.5,'Frontkniebeugen'],['lunge','Walking Lunge','quad','c',8,12,2,'Ausfallschritte gehend'],['stepup','Step-Up','quad','c',8,12,2,'Step-Ups auf die Bank'],['kh_rdl','Dumbbell Romanian Deadlift','beuger','c',8,12,2,'Rumänisches Kreuzheben (Kurzhanteln)'],['nordic','Nordic Hamstring Curl','beuger','i',4,10,0,'Nordic Curls'],['goodmorning','Good Morning','beuger','c',8,12,2.5,'Good Mornings'],['glutebridge','Glute Bridge','gesaess','c',10,20,0,'Beckenheben'],['glute_kick','Cable Glute Kickback','gesaess','i',12,20,1.25,'Gesäß-Kickback am Kabel'],['abduktor','Hip Abduction Machine','gesaess','i',12,20,5,'Abduktoren-Maschine'],['lp_calf','Leg Press Calf Raise','waden','i',12,20,5,'Wadenheben an der Beinpresse'],['kh_calf','Dumbbell Calf Raise','waden','i',12,20,2,'Wadenheben mit Kurzhantel'],['crunch','Crunch','bauch','i',12,25,0,'Crunches'],['knee_raise','Hanging Knee Raise','bauch','i',10,20,0,'Knieheben hängend'],['lh_shrug','Barbell Shrug','nacken','i',10,15,2.5,'Shrugs (Langhantel)'],['reverse_crunch','Reverse Crunch','bauch','i',8,20,0,'Knieheben im Liegen'],['lying_lr','Lying Leg Raise','bauch','i',8,20,0,'Beinheben im Liegen'],['incline_kr','Incline Bench Knee Raise','bauch','i',8,20,0,'Knieheben auf der Schrägbank'],['incline_lr','Incline Bench Leg Raise','bauch','i',8,20,0,'Beinheben auf der Schrägbank'],['captains','Captain\'s Chair Knee Raise','bauch','i',8,20,0,'Knieheben an der Dip-Station'],['toes_bar','Toes to Bar','bauch','i',8,20,0,'Füße zur Stange'],['dragonflag','Dragon Flag','bauch','i',4,10,0,'Drachenfahne'],['vup','V-Up','bauch','i',8,20,0,'Klappmesser'],['ab_ma','Machine Crunch','bauch','i',8,20,2.5,'Bauchmaschine']];
 const TPL=[
 {name:'Arms / Legs / Push / Pull',days:[
@@ -171,7 +171,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.3';
+const APP_VERSION='3.4';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -219,7 +219,7 @@ function setsInWeek(m,date,exclSid){
 }
 function lastTrained(m){let best=null;for(const s of S.sessions){if(!(s.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length))continue;if(!best||s.date>best)best=s.date}return best}
 // Körpergewichtsübungen: Anteil des Körpergewichts, der bewegt wird. Das Gewicht im Satz ist dort das Zusatzgewicht (Gürtel, Weste).
-const BWF={dips:1,klimmzug:1,chinup:1,liegestuetz:.65,bankdips:.6};
+const BWF={dips:1,klimmzug:1,chinup:1,liegestuetz:.65,bankdips:.6,waden_einbein:1,beinheben:.35};   // Beinheben: etwa der Anteil der Beine am Körpergewicht
 // Körpergewicht zum Datum: letzte Messung bis dahin, sonst die erste vorhandene
 function bwAt(date){const s=measSeries('weight');if(!s.length)return null;const b=s.filter(p=>p.d<=date);return (b.length?b[b.length-1]:s[0]).v}
 // Bewegte Last eines Satzes; null, wenn eine Körpergewichtsübung ohne eingetragenes Körpergewicht
@@ -282,6 +282,8 @@ function stall(ex){
 // Mit Programm: Grundlage sind die Sätze aus dem Programm. Der Unterschied zwischen Wochenziel und Programm-Wochensätzen
 // (aus dem Feedback, ±1–2) wird auf die Vorkommen des Muskels im Programm verteilt, in der Reihenfolge der Tage.
 // Ohne Programm: Wochenziel geteilt durch die Zahl der Trainings, in denen der Muskel letzte Woche vorkam.
+// Obergrenze pro Übung und Training: höchstens 5 Sätze und höchstens 2 mehr als im Programm.
+const MAXSETS=5;
 function replan(s){
   const by={};
   (s.items||[]).forEach((it,i)=>{const m=exInfo(it.ex).m;(by[m]=by[m]||[]).push(i)});
@@ -295,7 +297,7 @@ function replan(s){
     const fromProg=pend.filter(i=>s.items[i].pp!=null);
     if(occ.length){const P=occ.reduce((a,o)=>a+o.sets,0);const extra=T-P;const n=occ.length;const base=Math.floor(extra/n),rem=extra-base*n;
       for(const i of fromProg){const k=occ.findIndex(o=>o.di===s.day&&o.ex===s.items[i].ex);
-        s.items[i].plan=Math.max(1,s.items[i].pp+base+(k>=0&&k<rem?1:0))}}
+        s.items[i].plan=clamp(s.items[i].pp+base+(k>=0&&k<rem?1:0),1,Math.min(MAXSETS,s.items[i].pp+2))}}
     // Übungen ohne Programm-Sätze (freies Training oder dazugenommen): Anteil pro Training aus der Trainingshäufigkeit
     const free=pend.filter(i=>!occ.length||s.items[i].pp==null);if(!free.length)continue;
     const inWeek=w=>sorted().filter(x=>x.id!==s.id&&weekInfo(x.date).w===w&&(x.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length));
@@ -303,7 +305,7 @@ function replan(s){
     const idx=inWeek(wk).filter(x=>(x.start||0)<(s.start||0)).length;
     const doneHere=by[m].filter(i=>!free.includes(i)).reduce((a,i)=>a+Math.max((s.items[i].sets||[]).length,s.items[i].plan||0),0);
     const share=Math.floor(T/freq)+(idx<T%freq?1:0);const budget=Math.max(0,share-doneHere);
-    const k=free.length;free.forEach((i,j)=>{s.items[i].plan=budget?Math.max(1,Math.floor(budget/k)+(j<budget%k?1:0)):0});
+    const k=free.length;free.forEach((i,j)=>{s.items[i].plan=budget?clamp(Math.floor(budget/k)+(j<budget%k?1:0),1,MAXSETS):0});
   }
 }
 
@@ -391,7 +393,10 @@ function vHome(){
 function recoCard(s,i){
   const it=s.items[i];const m=exInfo(it.ex).m;
   if(s.items.findIndex(x=>exInfo(x.ex).m===m)!==i)return '';
-  if(s.recovery&&s.recovery[m]!=null){const d=s.vdelta&&s.vdelta[m];return d?'<div class="sm mut">'+L('Wochenziel ','Weekly target ')+esc(mn(m))+': '+(d>0?'+':'')+d+' '+L('Sätze','sets')+'</div>':''}
+  if(s.recovery&&s.recovery[m]!=null){const d=s.vdelta&&s.vdelta[m];const c=s.vcap&&s.vcap[m];
+    return (d?'<div class="sm mut">'+L('Wochenziel ','Weekly target ')+esc(mn(m))+': '+(d>0?'+':'')+d+' '+L('Sätze','sets')+'</div>':'')+
+      (c?'<div class="sm" style="color:var(--acc);font-weight:600">'+L('Volumen für '+esc(mn(m))+' ist am Limit. Steigere dich über Gewicht oder Wiederholungen.','Volume for '+esc(mn(m))+' is at its limit. Progress with weight or reps.')+
+        (c==='pump'?' '+L('Der Pump war gering: Probier etwas leichteres Gewicht mit mehr Wiederholungen oder eine langsamere Ausführung.','Pump was low: try a bit less weight with more reps or a slower tempo.'):'')+'</div>':'')}
   const prev=sorted().filter(x=>x.id!==s.id&&x.status==='fertig'&&(x.start||0)<(s.start||0)&&x.feedback&&x.feedback[m]).pop();
   if(!prev)return '';
   const d=daysBetween(prev.date,s.date);
@@ -831,7 +836,14 @@ const A={
   rmset:d=>{const s=active();s.items[+d.i].sets.splice(+d.j,1);saveSess(s);render()},
   reco:d=>{const s=active();const m=d.m,k=+d.k;const prev=S.sessions.find(x=>x.id===d.pid);const fb=prev&&prev.feedback&&prev.feedback[m];
     const wi=weekInfo(s.date);const cur=baseFor(m,s.date);let dd=delta(k,fb);if(wi.deload||wi.over||cur==null)dd=0;
-    if(cur!=null){const nv=Math.max(1,cur+dd);dd=nv-cur;S.settings.vol[m]=nv;if(S.settings.mstart[m]==null)S.settings.mstart[m]=cur}s.recovery=s.recovery||{};s.vdelta=s.vdelta||{};s.recovery[m]=k;s.vdelta[m]=dd;
+    // Grenzen fürs Wochenziel: pro Mesozyklus-Woche höchstens +2 Sätze, im ganzen Mesozyklus höchstens 50 % über dem Startwert
+    let capped=false;
+    if(cur!=null){const st=S.settings;if(st.mstart[m]==null)st.mstart[m]=cur;st.wstart=st.wstart||{};
+      if(!st.wstart[m]||st.wstart[m].w!==wi.w)st.wstart[m]={w:wi.w,v:cur};
+      const cap=Math.min(st.wstart[m].v+2,Math.round(st.mstart[m]*1.5));
+      let nv=Math.max(1,cur+dd);if(dd>0&&nv>cap){nv=Math.max(cur,cap);capped=true}
+      dd=nv-cur;st.vol[m]=nv}
+    s.recovery=s.recovery||{};s.vdelta=s.vdelta||{};s.vcap=s.vcap||{};s.recovery[m]=k;s.vdelta[m]=dd;s.vcap[m]=capped?(fb&&fb.pump===0?'pump':'cap'):null;
     s.items.forEach(it=>{if(exInfo(it.ex).m===m&&!it.sets.length)it.manual=false});replan(s);saveSettings();saveSess(s);render()},
   finish:()=>{const s=active();if(!s.items.some(it=>it.sets.length)){ask(L('Training beenden?','Finish workout?'),L('Es wurden keine Sätze geloggt. Das Training wird verworfen.','No sets were logged. The workout will be discarded.'),L('Verwerfen','Discard'),()=>{A._del(s.id);S.sheet=null;S.view='home';render()});return}
     S.fb={};for(const it of s.items)if(it.sets.length)S.fb[exInfo(it.ex).m]={pump:1,effort:1,joint:0};S.sheet={type:'fb'};sheetR()},
