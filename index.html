@@ -171,7 +171,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.6';
+const APP_VERSION='3.7';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -206,8 +206,11 @@ function weekInfo(date){
 }
 function rirFor(wi){if(wi.deload||wi.over)return 4;const w=clamp(wi.w,1,wi.N);return wi.N<=1?2:Math.max(0,Math.round(3*(wi.N-w)/(wi.N-1)))}
 // Wochenziel eines Muskels: gespeicherter Wert, sonst die Satzzahl der letzten Woche mit Sätzen in diesem Mesozyklus (Messwoche).
+// Untergrenze: die Wochensätze des aktiven Programms. Eine verpasste oder kürzere Woche zieht das Wochenziel nicht darunter.
 function setsInWeekNo(m,k){let n=0;for(const s of S.sessions){if(weekInfo(s.date).w!==k)continue;for(const it of s.items||[])if(exInfo(it.ex).m===m)n+=(it.sets||[]).length}return n}
-function baseFor(m,date){const v=S.settings&&S.settings.vol&&S.settings.vol[m];if(v!=null)return v;const w=weekInfo(date).w;for(let k=w-1;k>=1;k--){const n=setsInWeekNo(m,k);if(n>0)return n}return null}
+function progWeek(m){const p=S.settings&&S.programs.find(x=>x.id===S.settings.activeProg);if(!p)return 0;
+  return p.days.reduce((a,d)=>a+d.ex.map(pex).filter(x=>exInfo(x.ex).m===m).reduce((b,x)=>b+(x.sets||3),0),0)}
+function baseFor(m,date){const P=progWeek(m);const v=S.settings&&S.settings.vol&&S.settings.vol[m];if(v!=null)return Math.max(v,P);const w=weekInfo(date).w;for(let k=w-1;k>=1;k--){const n=setsInWeekNo(m,k);if(n>0)return Math.max(n,P)}return P||null}
 function targetFor(m,date){const b=baseFor(m,date);if(b==null)return null;return weekInfo(date).deload?Math.ceil(b/2):b}
 
 /* ---------- Verlauf und Berechnung ---------- */
@@ -283,7 +286,9 @@ function stall(ex){
 }
 // Geplante Sätze pro Übung. Kein Nachholen: Sätze, die in früheren Trainings der Woche gefehlt haben, kommen nicht dazu.
 // Mit Programm: Grundlage sind die Sätze aus dem Programm. Der Unterschied zwischen Wochenziel und Programm-Wochensätzen
-// (aus dem Feedback, ±1–2) wird auf die Vorkommen des Muskels im Programm verteilt, in der Reihenfolge der Tage.
+// (aus dem Feedback, +1–2) wird auf die Vorkommen des Muskels im Programm verteilt, in der Reihenfolge der Tage.
+// Weniger als im Programm nur, wenn die Erholungsfrage direkt vor dem Training „Muskelkater“/„richtig kaputt“ ergibt
+// oder beim letzten Mal Gelenkschmerzen angegeben wurden: dann 1 Satz weniger (mindestens 1). Deload: halbiert.
 // Ohne Programm: Wochenziel geteilt durch die Zahl der Trainings, in denen der Muskel letzte Woche vorkam.
 // Obergrenze pro Übung und Training: höchstens 5 Sätze und höchstens 2 mehr als im Programm.
 const MAXSETS=5;
@@ -299,8 +304,9 @@ function replan(s){
     const occ=prog?prog.days.flatMap((d,di)=>d.ex.map(pex).filter(x=>exInfo(x.ex).m===m).map(x=>({di,ex:x.ex,sets:x.sets||3}))):[];
     const fromProg=pend.filter(i=>s.items[i].pp!=null);
     if(occ.length){const P=occ.reduce((a,o)=>a+o.sets,0);const extra=T-P;const n=occ.length;const base=Math.floor(extra/n),rem=extra-base*n;
-      for(const i of fromProg){const k=occ.findIndex(o=>o.di===s.day&&o.ex===s.items[i].ex);
-        s.items[i].plan=clamp(s.items[i].pp+base+(k>=0&&k<rem?1:0),1,Math.min(MAXSETS,s.items[i].pp+2))}}
+      const low=s.vlow&&s.vlow[m];
+      for(const i of fromProg){const k=occ.findIndex(o=>o.di===s.day&&o.ex===s.items[i].ex);const pp=s.items[i].pp;
+        s.items[i].plan=low?Math.max(1,pp-1):clamp(pp+base+(k>=0&&k<rem?1:0),1,Math.min(MAXSETS,pp+2))}}
     // Übungen ohne Programm-Sätze (freies Training oder dazugenommen): Anteil pro Training aus der Trainingshäufigkeit
     const free=pend.filter(i=>!occ.length||s.items[i].pp==null);if(!free.length)continue;
     const inWeek=w=>sorted().filter(x=>x.id!==s.id&&weekInfo(x.date).w===w&&(x.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length));
@@ -844,9 +850,9 @@ const A={
     if(cur!=null){const st=S.settings;if(st.mstart[m]==null)st.mstart[m]=cur;st.wstart=st.wstart||{};
       if(!st.wstart[m]||st.wstart[m].w!==wi.w)st.wstart[m]={w:wi.w,v:cur};
       const cap=Math.min(st.wstart[m].v+2,Math.round(st.mstart[m]*1.5));
-      let nv=Math.max(1,cur+dd);if(dd>0&&nv>cap){nv=Math.max(cur,cap);capped=true}
+      let nv=Math.max(progWeek(m)||1,cur+dd);if(dd>0&&nv>cap){nv=Math.max(cur,cap);capped=true}
       dd=nv-cur;st.vol[m]=nv}
-    s.recovery=s.recovery||{};s.vdelta=s.vdelta||{};s.vcap=s.vcap||{};s.recovery[m]=k;s.vdelta[m]=dd;s.vcap[m]=capped?(fb&&fb.pump===0?'pump':'cap'):null;
+    s.recovery=s.recovery||{};s.vdelta=s.vdelta||{};s.vcap=s.vcap||{};s.recovery[m]=k;s.vdelta[m]=dd;s.vlow=s.vlow||{};s.vlow[m]=!wi.deload&&(k>=2||!!(fb&&fb.joint===2));s.vcap[m]=capped?(fb&&fb.pump===0?'pump':'cap'):null;
     s.items.forEach(it=>{if(exInfo(it.ex).m===m&&!it.sets.length)it.manual=false});replan(s);saveSettings();saveSess(s);render()},
   finish:()=>{const s=active();if(!s.items.some(it=>it.sets.length)){ask(L('Training beenden?','Finish workout?'),L('Es wurden keine Sätze geloggt. Das Training wird verworfen.','No sets were logged. The workout will be discarded.'),L('Verwerfen','Discard'),()=>{A._del(s.id);S.sheet=null;S.view='home';render()});return}
     S.fb={};for(const it of s.items)if(it.sets.length)S.fb[exInfo(it.ex).m]={pump:1,effort:1,joint:0};S.sheet={type:'fb'};sheetR()},
