@@ -46,7 +46,7 @@ header .rir{background:var(--acc);color:#fff;font-weight:700;border-radius:8px;p
 main{max-width:760px;margin:0 auto;padding:14px 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .mut{color:var(--mut)}.sm{font-size:14px}
-.dh{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;color:var(--mut);font-size:26px;min-width:48px;min-height:48px;display:flex;align-items:center;justify-content:center;margin-right:-6px}.drag{position:relative;z-index:5;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.25)}.shift{transition:transform .15s}.sline.drag{background:#f6e3e0;border-radius:8px}.sdh{min-width:40px;min-height:36px;font-size:22px;margin:-4px -8px -4px 0}
+.dh{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;color:var(--mut);font-size:26px;min-width:48px;min-height:48px;display:flex;align-items:center;justify-content:center;margin-right:-6px}.drag{position:relative;z-index:5;background:var(--card);box-shadow:0 8px 24px rgba(0,0,0,.25)}.shift{transition:transform .15s}
 /* Beim Ziehen klappen die Tage ein, damit alle ohne Scrollen zu sehen sind */
 .sh.dcol .dcard>*:not(:first-child){display:none}.sh.dcol .dcard{padding:6px 14px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -175,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.14';
+const APP_VERSION='3.15';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -248,22 +248,20 @@ function isWarm(st,it,date){const mx=Math.max(...it.sets.map(x=>e1(x,it.rirT,it.
   return (st.q==null&&it.sets.some(x=>x.q!=null))||e1(st,it.rirT,it.ex,date)<mx*.7}
 function workSets(it,date){const w=it.sets.filter(x=>!isWarm(x,it,date));return w.length?w:it.sets}
 function nWork(s,it){return (it.sets||[]).length?workSets(it,s.date).length:0}
-// Vorschlags-Reihenfolge: Platz j zeigt den Vorschlag für den (ord[j]+1)-stärksten Satz vom letzten Mal (von Hand umsortierbar)
-function ordOf(it,j){return it.ord&&it.ord[j]!=null?it.ord[j]:j}
 function topSet(it,date){let b=null,bv=-1;for(const st of it.sets){const v=e1(st,it.rirT,it.ex,date);if(v>bv){bv=v;b=st}}return b}
 function roundStep(x,s){if(!s)return Math.round(x*2)/2;return Math.max(0,Math.round(x/s)*s)}
-// Vorschlag für Platz j: Vergleich mit dem (j+1)-stärksten Arbeitssatz vom letzten Mal (Aufwärmsätze zählen nicht). Ziel ist ein etwas höheres geschätztes Maximum
+// Ein Vorschlag für alle Sätze der Übung (kein Umbauen zwischen den Sätzen): Vergleich mit dem stärksten Arbeitssatz vom letzten Mal (Aufwärmsätze zählen nicht). Ziel ist ein etwas höheres geschätztes Maximum
 // (Grundübung +1,5 %, Isolation +1 %). Geprüft werden mehrere Gewichte, jeweils mit den Wiederholungen, die beim RIR-Ziel
 // der Woche im Wiederholungsbereich liegen. Von denen, die das Ziel erreichen, nimmt die App die kleinste Gewichtsänderung:
 // erst Wiederholungen, und erst am oberen Ende mehr Gewicht. Erreicht keins das Ziel, nimmt sie den größten Fortschritt.
 // Passt gar keins (Sprung zu groß), bleibt das Gewicht und es kommen Wiederholungen dazu.
 // choice: 'w' (Gewicht hoch) oder 'r' (weiter Wiederholungen), nur wenn beides sinnvoll ist
-function suggest(ex,sess,j,choice){
+function suggest(ex,sess,choice){
   const e=exInfo(ex);const wi=weekInfo(sess.date);const rirT=rirFor(wi);const [lo,hi]=e.r;const mid=Math.round((lo+hi)/2);const f=BWF[ex];
   const h=hist(ex,sess.id);
   if(!h.length)return f?{w:0,r:mid,q:rirT,txt:L('Erstes Mal: ohne Zusatzgewicht, so viele saubere Wiederholungen, dass noch '+rirT+' im Tank sind.','First time: no added weight, as many clean reps as leave '+rirT+' in reserve.')}
     :{w:null,r:mid,q:rirT,txt:L('Erstes Mal: Wähle ein Gewicht, mit dem du ca. '+mid+' Wdh. schaffst und noch '+rirT+' Wdh. im Tank hast.','First time: pick a weight you can do for about '+mid+' reps with '+rirT+' reps in reserve.')};
-  const last=h[h.length-1];const ls=workSets(last.it,last.s.date).slice().sort((a,b)=>e1(b,last.it.rirT,ex,last.s.date)-e1(a,last.it.rirT,ex,last.s.date));const ref=ls[Math.min(j,ls.length-1)];const qr=ref.q??last.it.rirT??rirT;
+  const last=h[h.length-1];const ref=workSets(last.it,last.s.date).reduce((a,b)=>e1(b,last.it.rirT,ex,last.s.date)>e1(a,last.it.rirT,ex,last.s.date)?b:a);const qr=ref.q??last.it.rirT??rirT;
   if(wi.deload||wi.over)return {w:roundStep((ref.w||0)*0.9,e.s),r:Math.max(lo,ref.r-2),q:4,txt:L('Deload: ca. 10 % leichter, weit weg vom Versagen.','Deload: about 10 % lighter, far from failure.')};
   const Lref=loadOf(ex,ref.w,last.s.date);
   // Nur Wiederholungen steigern: Übungen ohne Gewichtsschritt (z. B. Push-Ups, Bauch) oder Körpergewichtsübungen ohne eingetragenes Körpergewicht
@@ -272,7 +270,8 @@ function suggest(ex,sess,j,choice){
       :R>hi?L('Über dem Bereich: Mach die Übung schwerer, zum Beispiel langsamer oder mit Gewicht.','Above the range: make it harder, e.g. slower or with weight.'):L('Eine Wiederholung mehr als beim letzten Mal.','One more rep than last time.')}}
   // Regeln: 1) Bei gleichem Gewicht immer mindestens +1 Wiederholung gegenüber demselben Satz vom letzten Mal.
   // 2) Würde das über das obere Ende des Bereichs gehen: Schaffst du mit dem nächsten Gewicht das untere Ende, geht das Gewicht hoch.
-  // 3) Sonst darfst du wählen: Gewicht hoch (vorausgewählt, dann unter dem Bereich) oder weiter Wiederholungen über den Bereich hinaus.
+  // 3) Kommst du mit dem nächsten Gewicht auf mindestens 2 unter dem unteren Ende, darfst du wählen: Gewicht hoch (vorausgewählt) oder weiter Wiederholungen.
+  // 4) Sonst ist der Gewichtsschritt zu groß: gleiches Gewicht, mehr Wiederholungen, mit Hinweis auf kleinere Schritte.
   // Grundlage ist das geschätzte Maximum (Epley mit deinem eingetragenen RIR) plus 1,5 % (Grundübung) bzw. 1 % (Isolation).
   const E=Lref*(1+(ref.r+qr)/30);const Et=E*(1+(e.t==='c'?.015:.01));const step=e.s;
   const bwNow=f?loadOf(ex,0,sess.date):0;const Lc=w=>f?bwNow+w:w;
@@ -288,6 +287,7 @@ function suggest(ex,sess,j,choice){
   for(let k=1;k<=3;k++){const w=Math.round((w0+k*step)*100)/100;const r=repsAt(w);
     if(r>=lo)return {w,r:Math.min(r,hi),q:rirT,txt:L('+'+fk(k*step)+' kg, dafür weniger Wiederholungen.','+'+fk(k*step)+' kg, fewer reps instead.')};}
   const w1=Math.round((w0+step)*100)/100;const r1=Math.max(1,repsAt(w1));
+  if(r1<lo-2)return {...same,txt:L('Der nächste Schritt (+'+fk(step)+' kg) wäre zu groß, du kämst nur auf etwa '+r1+' Wdh. Bleib beim Gewicht und steigere die Wiederholungen. Hast du kleinere Gewichte, stell den Schritt bei der Übung kleiner (Knopf mit dem Wiederholungsbereich).','The next step (+'+fk(step)+' kg) is too big, you would only get about '+r1+' reps. Keep the weight and add reps. If you have smaller weights, set a smaller step for the exercise (the rep range button).')};
   const up={w:w1,r:r1,q:rirT,txt:L('+'+fk(step)+' kg: Damit landest du unter dem Bereich '+lo+'–'+hi+' und arbeitest dich wieder hoch.','+'+fk(step)+' kg: this puts you below the '+lo+'–'+hi+' range and you work your way back up.')};
   const alt={...same,txt:L('Gleiches Gewicht, weiter über Wiederholungen steigern, auch über '+hi+' hinaus.','Same weight, keep progressing with reps, even beyond '+hi+'.')};
   return choice==='r'?{...alt,choice:'r',alt:up}:{...up,choice:'w',alt};
@@ -442,13 +442,13 @@ function vTrain(){
   const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
   let h='<div class="row sp" style="margin:2px 2px 10px"><h2 style="font-size:26px">'+(p?esc(p.days[dayIdx(p,s)]?.name||L('Programmtag','Program day')):L('Freies Training','Free workout'))+'</h2><span class="mut sm">'+fdate(s.date)+'</span></div>';
   s.items.forEach((it,i)=>{
-    const e=exInfo(it.ex);const n0=(it.sets||[]).length;const nS=Math.max(it.plan||0,n0+1);const ck=s.id+'-'+i;const sgs=Array.from({length:nS},(_,j)=>suggest(it.ex,s,ordOf(it,j),S.choice[ck]));const sg=sgs[n0];const h0=hist(it.ex,s.id);const last=h0.length?h0[h0.length-1]:null;const f=BWF[it.ex];
+    const e=exInfo(it.ex);const n0=(it.sets||[]).length;const nS=Math.max(it.plan||0,n0+1);const ck=s.id+'-'+i;const sg=suggest(it.ex,s,S.choice[ck]);const h0=hist(it.ex,s.id);const last=h0.length?h0[h0.length-1]:null;const f=BWF[it.ex];
     const key=s.id+'-'+i;const dr=S.drafts[key]||{};
     const pl=it.plan??0;const n=(it.sets||[]).length;
     h+='<div class="card ex"><div class="row sp"><div><h3>'+esc(e.n)+'</h3><div class="sm mut">'+esc(mn(e.m))+' · '+(e.t==='c'?L('Grundübung','Compound'):L('Isolation','Isolation'))+'</div></div>'+
       '<div class="row"><button class="btn s" data-a="exsheet" data-ex="'+esc(it.ex)+'">'+e.r[0]+'–'+e.r[1]+' '+L('Wdh.','reps')+'</button><button class="btn s d" data-a="rmitem" data-i="'+i+'" aria-label="'+L('Übung entfernen','Remove exercise')+'">✕</button></div></div>'+
       recoCard(s,i)+
-      '<div class="sug">'+L('Vorschlag','Suggestion')+sgs.map((x,j)=>j<n0?'':'<div class="sline row sp" style="'+(j===n0?'':'font-weight:500;opacity:.75')+'"><span>'+L('Satz ','Set ')+(j+1)+': '+(x.w==null?'? kg':esc(fw(it.ex,x.w)))+' × '+x.r+' · '+x.q+' RIR</span>'+(nS-n0>1?'<span class="dh sdh" data-i="'+i+'" data-si="'+(j-n0)+'" role="button" aria-label="'+L('Satz verschieben','Move set')+'">⠿</span>':'')+'</div>').join('')+'<div class="sm" style="font-weight:500;margin-top:4px">'+esc(sg.txt)+'</div>'+
+      '<div class="sug">'+L('Vorschlag','Suggestion')+'<div>'+(nS-n0>1?(nS-n0)+' '+L('Sätze','sets')+': ':'')+(sg.w==null?'? kg':esc(fw(it.ex,sg.w)))+' × '+sg.r+' · '+sg.q+' RIR</div>'+'<div class="sm" style="font-weight:500;margin-top:4px">'+esc(sg.txt)+'</div>'+
         (sg.alt?'<div class="sm" style="font-weight:500;margin-top:8px">'+L('Wie willst du weitermachen?','How do you want to continue?')+'</div><div class="opts">'+
           [['w',L('Gewicht hoch','Weight up')],['r',L('Mehr Wiederholungen','More reps')]].map(([c,t])=>{const x=sg.choice===c?sg:sg.alt;
             return '<button class="opt'+(sg.choice===c?' on':'')+'" data-a="pick" data-i="'+i+'" data-c="'+c+'">'+t+': '+esc(fw(it.ex,x.w))+' × '+x.r+'</button>'}).join('')+'</div>':'')+'</div>'+
@@ -954,11 +954,10 @@ const A={
 // Programmtage und Übungen innerhalb eines Tages per Griff verschieben.
 // Bei Tagen klappen beim Festhalten alle Tage ein, damit sie ohne Scrollen auf eine Seite passen.
 document.addEventListener('pointerdown',ev=>{const hd=ev.target.closest('.dh');if(!hd)return;ev.preventDefault();
-  const isSet=hd.dataset.si!=null,sh=isSet?$('scr'):hd.closest('.sh'),isEx=hd.dataset.xi!=null,di=+hd.dataset.di;
-  const cards=isSet?[...hd.closest('.sug').querySelectorAll('.sline')]:isEx?[...hd.closest('.dcard').querySelectorAll('.xrow')]:[...sh.querySelectorAll('.dcard')],
-    from=isSet?+hd.dataset.si:isEx?+hd.dataset.xi:di,card=cards[from];
+  const sh=hd.closest('.sh'),isEx=hd.dataset.xi!=null,di=+hd.dataset.di;
+  const cards=isEx?[...hd.closest('.dcard').querySelectorAll('.xrow')]:[...sh.querySelectorAll('.dcard')],from=isEx?+hd.dataset.xi:di,card=cards[from];
   // Fensterhöhe festhalten, damit es beim Einklappen nicht springt; der Tag bleibt unter dem Finger (off)
-  const hy=hd.getBoundingClientRect().top;if(!isEx&&!isSet){sh.style.minHeight=sh.offsetHeight+'px';sh.classList.add('dcol');sh.scrollTop+=hd.getBoundingClientRect().top-hy}
+  const hy=hd.getBoundingClientRect().top;if(!isEx){sh.style.minHeight=sh.offsetHeight+'px';sh.classList.add('dcol');sh.scrollTop+=hd.getBoundingClientRect().top-hy}
   const off=hd.getBoundingClientRect().top-hy;
   const st=sh.scrollTop,top0=c=>c.getBoundingClientRect().top+sh.scrollTop,tops=cards.map(top0),
     hs=cards.map((c,i)=>i<cards.length-1?tops[i+1]-tops[i]:c.offsetHeight+parseFloat(getComputedStyle(c).marginBottom));
@@ -970,9 +969,6 @@ document.addEventListener('pointerdown',ev=>{const hd=ev.target.closest('.dh');i
   const tick=()=>{if(!run)return;const r=sh.getBoundingClientRect();const e=60;const v=y<r.top+e?-(r.top+e-y)/4:y>r.bottom-e?(y-(r.bottom-e))/4:0;if(v){sh.scrollTop+=v;upd()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
   const mv=e=>{y=e.clientY;upd()};
   const end=()=>{run=false;hd.removeEventListener('pointermove',mv);hd.removeEventListener('pointerup',end);hd.removeEventListener('pointercancel',end);
-    if(isSet){const s=active(),it=s.items[+hd.dataset.i],n0=it.sets.length,nS=Math.max(it.plan||0,n0+1);
-      if(to!==from){const ord=Array.from({length:nS},(_,j)=>ordOf(it,j)),pend=ord.splice(n0);const [k]=pend.splice(from,1);pend.splice(to,0,k);it.ord=ord.concat(pend);
-        const dk=s.id+'-'+hd.dataset.i;if(from===0||to===0)delete S.drafts[dk];saveSess(s)}render();return}
     const p=S.programs.find(x=>x.id===S.sheet.id);const arr=p&&(isEx?p.days[di].ex:p.days);if(arr&&to!==from){const [d]=arr.splice(from,1);arr.splice(to,0,d);saveProg(p)}sheetR();if(isEx)return;
     // Nach dem Aufklappen den verschobenen Tag dort zeigen, wo der Finger losgelassen hat
     const s2=$('ovl').querySelector('.sh'),nc=s2&&s2.querySelectorAll('.dcard')[to];if(nc)s2.scrollTop+=nc.getBoundingClientRect().top-(y-20)};
