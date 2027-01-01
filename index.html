@@ -174,7 +174,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.10';
+const APP_VERSION='3.11';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -336,9 +336,14 @@ function saveSess(s){persist('sessions',s.id,s)}
 // damit Verschieben und Löschen von Tagen alte Trainings nicht dem falschen Tag zuordnet.
 function saveProg(p){for(const d of p.days)if(!d.id)d.id=uidg();persist('programs',p.id,p)}
 function dayIdx(p,s){return p?p.days.findIndex(d=>d.id===s.dayId):-1}
+// Nächster Tag: der Tag, der in der aktuellen Reihenfolge nach dem zuletzt trainierten Tag kommt.
+// Verschieben oder Löschen von Tagen ändert daran nichts Falsches, weil der Tag selbst gemerkt wird, nicht die Stelle.
+function nextIdx(p){if(!p||!p.days.length)return 0;
+  const last=sorted().filter(s=>s.status==='fertig'&&s.prog===p.id&&dayIdx(p,s)>=0).pop();
+  return last?(dayIdx(p,last)+1)%p.days.length:0}
 // Umstellung älterer Daten: Tage bekommen Kennungen, Trainings die Kennung ihres Tages statt der Position
 function migrateDays(){
-  for(const p of S.programs)if(p.days.some(d=>!d.id))saveProg(p);
+  for(const p of S.programs)if(p.days.some(d=>!d.id)||'next' in p){delete p.next;saveProg(p)}
   for(const s of S.sessions)if(s.day!=null){const p=S.programs.find(x=>x.id===s.prog);const d=p&&p.days[s.day];if(d)s.dayId=d.id;delete s.day;saveSess(s)}
 }
 // Einstellungen aus älteren Versionen und Backups vervollständigen
@@ -392,7 +397,7 @@ function vHome(){
     const p=S.programs.find(x=>x.id===(S.settings.activeProg));
     if(p&&p.days.length){
       // Programmtag: oben der nächste Tag in der Reihenfolge, darunter aufklappbar alle anderen Tage
-      const di=(p.next||0)%p.days.length;
+      const di=nextIdx(p);
       const lastDone=i=>{const x=sorted().filter(q=>q.status==='fertig'&&q.prog===p.id&&dayIdx(p,q)===i).pop();if(!x)return L('noch nie gemacht','not done yet');const d=daysBetween(x.date,today());return d===0?L('zuletzt heute','last: today'):L('zuletzt vor '+d+' T.','last: '+d+' d ago')};
       const preview=i=>p.days[i].ex.map(pex).map(x=>esc(exInfo(x.ex).n)).join(' · ');
       h+='<div class="card"><div class="sm mut">'+esc(p.name)+' · '+L('als Nächstes dran','next up')+'</div><h3 style="font-size:28px;margin:2px 0 4px">'+esc(p.days[di].name)+'</h3>'+
@@ -598,7 +603,7 @@ function vProg(){
   if(!S.programs.length)h+='<div class="card mut">'+L('Noch kein Programm. Übernimm eine Vorlage und passe sie an. Programme sind optional: Freies Training funktioniert immer.','No program yet. Use a template and adjust it. Programs are optional: free workouts always work.')+'</div>';
   for(const p of S.programs){const on=st.activeProg===p.id;
     h+='<div class="card"><div class="row sp"><h3 style="font-size:22px">'+esc(p.name)+'</h3>'+(on?'<span class="tag">'+L('Aktiv','Active')+'</span>':'<button class="btn s" data-a="actprog" data-id="'+esc(p.id)+'">'+L('Aktivieren','Activate')+'</button>')+'</div>'+
-    '<div class="sm mut">'+p.days.length+' '+L('Tage · nächster: ','days · next: ')+esc(p.days[(p.next||0)%Math.max(1,p.days.length)]?.name||'–')+'</div>'+
+    '<div class="sm mut">'+p.days.length+' '+L('Tage · nächster: ','days · next: ')+esc(p.days[nextIdx(p)]?.name||'–')+'</div>'+
     '<div class="row" style="margin-top:8px"><button class="btn s" data-a="editprog" data-id="'+esc(p.id)+'">'+L('Bearbeiten','Edit')+'</button>'+(on?'<button class="btn s" data-a="actprog" data-id="">'+L('Deaktivieren','Deactivate')+'</button>':'')+'<button class="btn s d" data-a="delprog" data-id="'+esc(p.id)+'">'+L('Löschen','Delete')+'</button></div></div>';}
   h+='<div class="card"><b>'+L('Programm erstellen lassen','Build a program for me')+'</b><p class="sm mut" style="margin:4px 0 8px">'+L('Ein paar Fragen zu Tagen, Zeit, Ausstattung und Lieblingsübungen. Daraus baut die App ein Programm, das du danach frei anpassen kannst.','A few questions about days, time, equipment and favourite exercises. The app builds a program from it that you can adjust freely.')+'</p><button class="btn p w" data-a="genopen">'+L('Fragebogen starten','Start questionnaire')+'</button></div>';
   h+='<h2 class="h2">'+L('Vorlagen','Templates')+'</h2>'+TPL.map((t,i)=>'<div class="card"><div class="row sp"><b>'+esc(t.name)+'</b><button class="btn s" data-a="usetpl" data-i="'+i+'">'+L('Übernehmen','Use')+'</button></div><div class="sm mut">'+t.days.map(d=>esc(d.name)).join(' · ')+(t.days[0].ex.some(x=>Array.isArray(x))?'<br>'+L('Übernimmt auch Sätze und Wiederholungsbereiche.','Also sets the sets and rep ranges.'):'')+'</div></div>').join('')+
@@ -869,7 +874,6 @@ const A={
     S.fb={};for(const it of s.items)if(it.sets.length)S.fb[exInfo(it.ex).m]={pump:1,effort:1,joint:0};S.sheet={type:'fb'};sheetR()},
   fb:d=>{S.fb[d.m][d.f]=+d.k;sheetR()},
   fbsave:()=>{const s=active();s.feedback=S.fb;s.items=s.items.filter(it=>it.sets.length);s.status='fertig';s.end=Date.now();saveSess(s);
-    if(s.prog){const p=S.programs.find(x=>x.id===s.prog);const di=dayIdx(p,s);if(p&&di>=0){p.next=(di+1)%p.days.length;saveProg(p)}}
     S.sheet=null;S.view='home';S.drafts={};toast(L('Training gespeichert.','Workout saved.'));render()},
   discard:()=>{const s=active();ask(L('Training verwerfen?','Discard workout?'),L('Alle Sätze dieses Trainings werden gelöscht.','All sets of this workout will be deleted.'),L('Verwerfen','Discard'),()=>{A._del(s.id);S.sheet=null;S.view='home';render()})},
   _del:id=>{S.sessions=S.sessions.filter(x=>x.id!==id);removeRec('sessions',id)},
@@ -909,16 +913,16 @@ const A={
   gnext:()=>{const g=S.gen;if(GSTEPS[g.step]==='mus'&&!MUS.some(M=>g.mus[M.id])){toast(L('Wähle mindestens einen Muskel.','Pick at least one muscle.'));return}g.step++;sheetR()},
   gback:()=>{S.gen.step--;sheetR()},
   gcreate:()=>{const g=S.gen;const pl=genPlan(g);
-    const p={id:uidg(),name:L('Mein Programm (','My program (')+pl.days.length+L(' Tage)',' days)'),days:pl.days.map((d,i)=>({name:L('Tag ','Day ')+(i+1)+' · '+d.label,ex:d.items.map(x=>({ex:x.ex,sets:x.sets}))})),next:0};
+    const p={id:uidg(),name:L('Mein Programm (','My program (')+pl.days.length+L(' Tage)',' days)'),days:pl.days.map((d,i)=>({name:L('Tag ','Day ')+(i+1)+' · '+d.label,ex:d.items.map(x=>({ex:x.ex,sets:x.sets}))}))};
     S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.gen=null;S.sheet={type:'prog',id:p.id};render()},
   usetpl:d=>{const t=TPL[+d.i];
     const days=t.days.map(dd=>({name:dd.name,ex:dd.ex.map(x=>{if(typeof x==='string')return {ex:x,sets:null};
       const [ex,sets,lo,hi]=x;S.settings.ov[ex]={...(S.settings.ov[ex]||{}),r:[lo,hi]};return {ex,sets}})}));
-    saveSettings();const p={id:uidg(),name:t.name,days,next:0};S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.sheet={type:'prog',id:p.id};render()},
+    saveSettings();const p={id:uidg(),name:t.name,days};S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.sheet={type:'prog',id:p.id};render()},
   actprog:d=>{S.settings.activeProg=d.id;saveSettings();render()},
   editprog:d=>{S.pick=null;S.sheet={type:'prog',id:d.id};sheetR()},
   delprog:d=>ask(L('Programm löschen?','Delete program?'),L('Das Programm wird gelöscht. Deine Trainings bleiben erhalten.','The program will be deleted. Your workouts are kept.'),L('Löschen','Delete'),()=>{S.programs=S.programs.filter(x=>x.id!==d.id);if(S.settings.activeProg===d.id){S.settings.activeProg='';saveSettings()}removeRec('programs',d.id);render()}),
-  pday:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const di=+d.di;ask(L('„'+p.days[di].name+'“ löschen?','Delete “'+p.days[di].name+'”?'),L('Der Tag wird aus dem Programm entfernt. Deine bisherigen Trainings bleiben erhalten.','The day is removed from the program. Your past workouts are kept.'),L('Löschen','Delete'),()=>{p.days.splice(di,1);if((p.next||0)>di)p.next--;if(p.next>=p.days.length)p.next=0;saveProg(p)})},
+  pday:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const di=+d.di;ask(L('„'+p.days[di].name+'“ löschen?','Delete “'+p.days[di].name+'”?'),L('Der Tag wird aus dem Programm entfernt. Deine bisherigen Trainings bleiben erhalten.','The day is removed from the program. Your past workouts are kept.'),L('Löschen','Delete'),()=>{p.days.splice(di,1);saveProg(p)})},
   paddday:()=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days.push({name:L('Tag ','Day ')+(p.days.length+1),ex:[]});saveProg(p);sheetR()},
   pmv:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const a=p.days[+d.di].ex,i=+d.xi;if(i>0){[a[i-1],a[i]]=[a[i],a[i-1]];saveProg(p);sheetR()}},
   pset:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const a=p.days[+d.di].ex,i=+d.xi;const x=pex(a[i]);a[i]={ex:x.ex,sets:Math.max(1,(x.sets||3)+(+d.d))};saveProg(p);sheetR()},
@@ -933,7 +937,7 @@ const A={
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='Hypertrophie-Backup '+today()+'.json';
     document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 };
-// Programmtage per Griff verschieben. Beim Festhalten klappen alle Tage ein. Der „nächste Tag“ bleibt an seiner Stelle.
+// Programmtage per Griff verschieben. Beim Festhalten klappen alle Tage ein.
 document.addEventListener('pointerdown',ev=>{const hd=ev.target.closest('.dh');if(!hd)return;ev.preventDefault();
   const sh=hd.closest('.sh'),cards=[...sh.querySelectorAll('.dcard')],from=+hd.dataset.di,card=cards[from];
   // Fensterhöhe festhalten, damit es beim Einklappen nicht springt; der Tag bleibt unter dem Finger (off)
