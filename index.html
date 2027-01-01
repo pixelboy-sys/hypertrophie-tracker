@@ -47,6 +47,8 @@ main{max-width:760px;margin:0 auto;padding:14px 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .mut{color:var(--mut)}.sm{font-size:14px}
 .dh{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;color:var(--mut);font-size:22px;padding:6px 8px 6px 0}.dcard.drag{position:relative;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.25)}.dcard.shift{transition:transform .15s}
+/* Beim Ziehen klappen die Tage ein, damit alle ohne Scrollen zu sehen sind */
+.sh.dcol .dcard>*:not(:first-child){display:none}.sh.dcol .dcard{padding:6px 14px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sp{justify-content:space-between}
 .btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;font-weight:600}
@@ -172,7 +174,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.8';
+const APP_VERSION='3.9';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -931,19 +933,25 @@ const A={
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='Hypertrophie-Backup '+today()+'.json';
     document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 };
-// Programmtage per Griff verschieben. Der „nächste Tag“ bleibt an seiner Stelle.
+// Programmtage per Griff verschieben. Beim Festhalten klappen alle Tage ein. Der „nächste Tag“ bleibt an seiner Stelle.
 document.addEventListener('pointerdown',ev=>{const hd=ev.target.closest('.dh');if(!hd)return;ev.preventDefault();
   const sh=hd.closest('.sh'),cards=[...sh.querySelectorAll('.dcard')],from=+hd.dataset.di,card=cards[from];
-  const st=sh.scrollTop,top0=c=>c.getBoundingClientRect().top+sh.scrollTop,tops=cards.map(top0),hs=cards.map(c=>c.offsetHeight+12);
+  // Fensterhöhe festhalten, damit es beim Einklappen nicht springt; der Tag bleibt unter dem Finger (off)
+  const hy=hd.getBoundingClientRect().top;sh.style.minHeight=sh.offsetHeight+'px';sh.classList.add('dcol');sh.scrollTop+=hd.getBoundingClientRect().top-hy;
+  const off=hd.getBoundingClientRect().top-hy;
+  const st=sh.scrollTop,top0=c=>c.getBoundingClientRect().top+sh.scrollTop,tops=cards.map(top0),
+    hs=cards.map((c,i)=>i<cards.length-1?tops[i+1]-tops[i]:c.offsetHeight+parseFloat(getComputedStyle(c).marginBottom));
   let to=from,y=ev.clientY,run=true;card.classList.add('drag');cards.forEach(c=>{if(c!==card)c.classList.add('shift')});hd.setPointerCapture(ev.pointerId);
-  const upd=()=>{const dy=y-ev.clientY+sh.scrollTop-st;card.style.transform='translateY('+dy+'px)';const mid=tops[from]+dy+hs[from]/2;
+  const upd=()=>{const dy=y-ev.clientY-off+sh.scrollTop-st;card.style.transform='translateY('+dy+'px)';const mid=tops[from]+dy+hs[from]/2;
     to=from;for(let i=0;i<cards.length;i++){if(i===from)continue;const m=tops[i]+hs[i]/2;if(i>from&&mid>m)to=i;if(i<from&&mid<m&&to===from)to=i}
     cards.forEach((c,i)=>{if(i===from)return;c.style.transform=i>from&&i<=to?'translateY(-'+hs[from]+'px)':i<from&&i>=to?'translateY('+hs[from]+'px)':''})};
   // Am Rand des Fensters mitscrollen, damit man auch weit entfernte Stellen erreicht
   const tick=()=>{if(!run)return;const r=sh.getBoundingClientRect();const e=60;const v=y<r.top+e?-(r.top+e-y)/4:y>r.bottom-e?(y-(r.bottom-e))/4:0;if(v){sh.scrollTop+=v;upd()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
   const mv=e=>{y=e.clientY;upd()};
   const end=()=>{run=false;hd.removeEventListener('pointermove',mv);hd.removeEventListener('pointerup',end);hd.removeEventListener('pointercancel',end);
-    const p=S.programs.find(x=>x.id===S.sheet.id);if(p&&to!==from){const [d]=p.days.splice(from,1);p.days.splice(to,0,d);saveProg(p)}sheetR()};
+    const p=S.programs.find(x=>x.id===S.sheet.id);if(p&&to!==from){const [d]=p.days.splice(from,1);p.days.splice(to,0,d);saveProg(p)}sheetR();
+    // Nach dem Aufklappen den verschobenen Tag dort zeigen, wo der Finger losgelassen hat
+    const s2=$('ovl').querySelector('.sh'),nc=s2&&s2.querySelectorAll('.dcard')[to];if(nc)s2.scrollTop+=nc.getBoundingClientRect().top-(y-20)};
   hd.addEventListener('pointermove',mv);hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end)});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f)f(b.dataset,ev)});
 document.addEventListener('input',ev=>{const t=ev.target;
