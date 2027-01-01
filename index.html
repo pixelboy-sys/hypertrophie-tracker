@@ -175,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.15';
+const APP_VERSION='3.16';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -197,7 +197,7 @@ function exInfo(id){
   const st=S.settings||{};const c=(st.custom||[]).find(x=>x.id===id);
   let e;if(c)e={id,n:c.n,m:c.m,t:c.t,r:[c.r[0],c.r[1]],s:c.s};
   else{const l=LIB.find(x=>x[0]===id);if(!l)return {id,n:id,m:'brust',t:'i',r:[8,12],s:2.5};e={id,n:l[1],m:l[2],t:l[3],r:[l[4],l[5]],s:l[6],de:l[7]};}
-  const o=(st.ov||{})[id];if(o){if(o.r)e.r=[o.r[0],o.r[1]];if(o.s!=null)e.s=o.s;}
+  const o=(st.ov||{})[id];if(o&&o.r)e.r=[o.r[0],o.r[1]];
   return e;
 }
 function allEx(){return [...LIB.map(l=>l[0]),...((S.settings&&S.settings.custom)||[]).map(c=>c.id)].map(exInfo)}
@@ -249,6 +249,10 @@ function isWarm(st,it,date){const mx=Math.max(...it.sets.map(x=>e1(x,it.rirT,it.
 function workSets(it,date){const w=it.sets.filter(x=>!isWarm(x,it,date));return w.length?w:it.sets}
 function nWork(s,it){return (it.sets||[]).length?workSets(it,s.date).length:0}
 function topSet(it,date){let b=null,bv=-1;for(const st of it.sets){const v=e1(st,it.rirT,it.ex,date);if(v>bv){bv=v;b=st}}return b}
+// Gewichtsschritt automatisch nach dem aktuellen Gewicht. e.s aus der Übungsliste sagt nur noch, ob die Übung
+// über Gewicht gesteigert wird (0 = nur Wiederholungen). Langhantel und SZ-Stange: nie unter 1,25 kg (die kleinste übliche Steigerung an der Stange).
+function autoStep(ex,w){const bar=(EQ[ex]||[]).some(x=>[].concat(x).some(y=>y==='lh'||y==='sz'));
+  const s=w>=100&&['kniebeuge','frontsquat','rdl'].includes(ex)?5:w<10?.5:w<25?1:2.5;return bar?Math.max(1.25,s):s}
 function roundStep(x,s){if(!s)return Math.round(x*2)/2;return Math.max(0,Math.round(x/s)*s)}
 // Ein Vorschlag für alle Sätze der Übung (kein Umbauen zwischen den Sätzen): Vergleich mit dem stärksten Arbeitssatz vom letzten Mal (Aufwärmsätze zählen nicht). Ziel ist ein etwas höheres geschätztes Maximum
 // (Grundübung +1,5 %, Isolation +1 %). Geprüft werden mehrere Gewichte, jeweils mit den Wiederholungen, die beim RIR-Ziel
@@ -262,7 +266,7 @@ function suggest(ex,sess,choice){
   if(!h.length)return f?{w:0,r:mid,q:rirT,txt:L('Erstes Mal: ohne Zusatzgewicht, so viele saubere Wiederholungen, dass noch '+rirT+' im Tank sind.','First time: no added weight, as many clean reps as leave '+rirT+' in reserve.')}
     :{w:null,r:mid,q:rirT,txt:L('Erstes Mal: Wähle ein Gewicht, mit dem du ca. '+mid+' Wdh. schaffst und noch '+rirT+' Wdh. im Tank hast.','First time: pick a weight you can do for about '+mid+' reps with '+rirT+' reps in reserve.')};
   const last=h[h.length-1];const ref=workSets(last.it,last.s.date).reduce((a,b)=>e1(b,last.it.rirT,ex,last.s.date)>e1(a,last.it.rirT,ex,last.s.date)?b:a);const qr=ref.q??last.it.rirT??rirT;
-  if(wi.deload||wi.over)return {w:roundStep((ref.w||0)*0.9,e.s),r:Math.max(lo,ref.r-2),q:4,txt:L('Deload: ca. 10 % leichter, weit weg vom Versagen.','Deload: about 10 % lighter, far from failure.')};
+  if(wi.deload||wi.over)return {w:roundStep((ref.w||0)*0.9,autoStep(ex,ref.w||0)),r:Math.max(lo,ref.r-2),q:4,txt:L('Deload: ca. 10 % leichter, weit weg vom Versagen.','Deload: about 10 % lighter, far from failure.')};
   const Lref=loadOf(ex,ref.w,last.s.date);
   // Nur Wiederholungen steigern: Übungen ohne Gewichtsschritt (z. B. Push-Ups, Bauch) oder Körpergewichtsübungen ohne eingetragenes Körpergewicht
   if(!e.s||Lref==null||Lref<=0){const R=Math.max(1,ref.r+1+(qr-rirT));
@@ -273,9 +277,12 @@ function suggest(ex,sess,choice){
   // 3) Kommst du mit dem nächsten Gewicht auf mindestens 2 unter dem unteren Ende, darfst du wählen: Gewicht hoch (vorausgewählt) oder weiter Wiederholungen.
   // 4) Sonst ist der Gewichtsschritt zu groß: gleiches Gewicht, mehr Wiederholungen, mit Hinweis auf kleinere Schritte.
   // Grundlage ist das geschätzte Maximum (Epley mit deinem eingetragenen RIR) plus 1,5 % (Grundübung) bzw. 1 % (Isolation).
-  const E=Lref*(1+(ref.r+qr)/30);const Et=E*(1+(e.t==='c'?.015:.01));const step=e.s;
+  const E=Lref*(1+(ref.r+qr)/30);const Et=E*(1+(e.t==='c'?.015:.01));const step=autoStep(ex,ref.w||0);
   const bwNow=f?loadOf(ex,0,sess.date):0;const Lc=w=>f?bwNow+w:w;
   const repsAt=w=>Math.round(30*(Et/Lc(w)-1)-rirT);
+  // Schon Sätze geloggt: Vorschlag mit dem Gewicht, das du wirklich drauf hast (Gewichte passen selten genau)
+  const cur=(sess.items||[]).find(x=>x.ex===ex&&(x.sets||[]).length);
+  if(cur){const ws=cur.sets.filter(x=>x.q!=null);const w=(ws.length?ws[ws.length-1]:cur.sets[cur.sets.length-1]).w||0;return {w,r:Math.max(1,repsAt(w)),q:rirT,txt:L('Mit dem Gewicht von deinem letzten Satz.','With the weight from your last set.')}}
   const w0=ref.w||0;const r0=Math.max(ref.r+1,repsAt(w0));
   const same={w:w0,r:r0,q:rirT,txt:L('Gleiches Gewicht, mehr Wiederholungen.','Same weight, more reps.')};
   // Bereich wurde nach oben verschoben (letztes Mal unter dem Bereich): leichteres Gewicht im Bereich suchen
@@ -287,7 +294,7 @@ function suggest(ex,sess,choice){
   for(let k=1;k<=3;k++){const w=Math.round((w0+k*step)*100)/100;const r=repsAt(w);
     if(r>=lo)return {w,r:Math.min(r,hi),q:rirT,txt:L('+'+fk(k*step)+' kg, dafür weniger Wiederholungen.','+'+fk(k*step)+' kg, fewer reps instead.')};}
   const w1=Math.round((w0+step)*100)/100;const r1=Math.max(1,repsAt(w1));
-  if(r1<lo-2)return {...same,txt:L('Der nächste Schritt (+'+fk(step)+' kg) wäre zu groß, du kämst nur auf etwa '+r1+' Wdh. Bleib beim Gewicht und steigere die Wiederholungen. Hast du kleinere Gewichte, stell den Schritt bei der Übung kleiner (Knopf mit dem Wiederholungsbereich).','The next step (+'+fk(step)+' kg) is too big, you would only get about '+r1+' reps. Keep the weight and add reps. If you have smaller weights, set a smaller step for the exercise (the rep range button).')};
+  if(r1<lo-2)return {...same,txt:L('Der nächste Schritt (+'+fk(step)+' kg) wäre zu groß, du kämst nur auf etwa '+r1+' Wdh. Bleib beim Gewicht und steigere die Wiederholungen.','The next step (+'+fk(step)+' kg) is too big, you would only get about '+r1+' reps. Keep the weight and add reps.')};
   const up={w:w1,r:r1,q:rirT,txt:L('+'+fk(step)+' kg: Damit landest du unter dem Bereich '+lo+'–'+hi+' und arbeitest dich wieder hoch.','+'+fk(step)+' kg: this puts you below the '+lo+'–'+hi+' range and you work your way back up.')};
   const alt={...same,txt:L('Gleiches Gewicht, weiter über Wiederholungen steigern, auch über '+hi+' hinaus.','Same weight, keep progressing with reps, even beyond '+hi+'.')};
   return choice==='r'?{...alt,choice:'r',alt:up}:{...up,choice:'w',alt};
@@ -639,8 +646,8 @@ function exSheet(id){
   const mx=Math.max(1,...vals.map(v=>v.v));
   const grp={};for(const x of h0){const k=(x.it.rg||e.r).join('–');const g=grp[k]||(grp[k]={n:0,p:0,pn:0});g.n++;const f=x.s.feedback&&x.s.feedback[e.m];if(f){g.p+=f.pump;g.pn++}}
   return '<h2>'+esc(e.n)+'</h2><div class="sm mut">'+esc(mn(e.m))+' · '+(e.t==='c'?L('Grundübung','Compound'):'Isolation')+'</div>'+
-  '<div class="g3" style="margin-top:8px"><div class="fld"><label for="rlo">'+L('Wdh. von','Reps from')+'</label><input class="n" id="rlo" inputmode="numeric" value="'+e.r[0]+'"></div><div class="fld"><label for="rhi">'+L('bis','to')+'</label><input class="n" id="rhi" inputmode="numeric" value="'+e.r[1]+'"></div><div class="fld"><label for="rst">'+L('Schritt kg','Step kg')+'</label><input class="n" id="rst" inputmode="decimal" value="'+fk(e.s)+'"></div></div>'+
-  '<button class="btn p w" data-a="saverange" data-ex="'+esc(id)+'">'+L('Speichern','Save')+'</button><p class="sm mut">'+L('Den Schritt stellst du auf die kleinste Steigerung in deinem Gym ein, zum Beispiel den Abstand zur nächsten Kurzhantel.','Set the step to the smallest increase your gym allows, for example the gap to the next dumbbell.')+'</p>'+
+  '<div class="g3" style="grid-template-columns:1fr 1fr;margin-top:8px"><div class="fld"><label for="rlo">'+L('Wdh. von','Reps from')+'</label><input class="n" id="rlo" inputmode="numeric" value="'+e.r[0]+'"></div><div class="fld"><label for="rhi">'+L('bis','to')+'</label><input class="n" id="rhi" inputmode="numeric" value="'+e.r[1]+'"></div></div>'+
+  '<button class="btn p w" data-a="saverange" data-ex="'+esc(id)+'">'+L('Speichern','Save')+'</button>'+
   (vals.length?'<h3 style="font-size:20px;margin-top:14px">'+L('Geschätztes Maximum (1RM)','Estimated max (1RM)')+'</h3>'+vals.map(v=>'<div class="hb"><span>'+fdate(v.d)+'</span><div class="bar"><i style="width:'+(v.v/mx*100)+'%"></i></div><b>'+fk(Math.round(v.v*10)/10)+'</b></div>').join(''):'<p class="mut">'+L('Noch keine Daten.','No data yet.')+'</p>')+
   (Object.keys(grp).length?'<h3 style="font-size:20px;margin-top:14px">'+L('Nach Wiederholungsbereich','By rep range')+'</h3>'+Object.entries(grp).map(([k,g])=>'<div class="sm">'+k+' '+L('Wdh.','reps')+': '+g.n+' '+L('Einheiten','sessions')+(g.pn?' · '+L('Pump Ø ','avg. pump ')+(g.p/g.pn+1).toFixed(1)+L(' von 3',' of 3'):'')+'</div>').join(''):'')+
   '<div class="row" style="margin-top:14px"><button class="btn w" data-a="close">'+L('Schließen','Close')+'</button></div>';
@@ -672,7 +679,7 @@ function newExSheet(){
   return '<h2>'+L('Neue Übung','New exercise')+'</h2><div class="fld"><label for="nn">Name</label><input class="n" style="text-align:left" id="nn" value="'+esc(S.sheet.name||'')+'"></div>'+
   '<div class="fld"><label for="nm">'+L('Hauptmuskel','Main muscle')+'</label><select class="n" id="nm">'+MUS.map(M=>'<option value="'+M.id+'">'+esc(mn(M.id))+'</option>').join('')+'</select></div>'+
   '<div class="fld"><label for="nt">'+L('Typ','Type')+'</label><select class="n" id="nt"><option value="c">'+L('Grundübung (mehrere Gelenke)','Compound (several joints)')+'</option><option value="i" selected>'+L('Isolation (ein Gelenk)','Isolation (one joint)')+'</option></select></div>'+
-  '<div class="g3"><div class="fld"><label for="nlo">'+L('Wdh. von','Reps from')+'</label><input class="n" id="nlo" inputmode="numeric" value="10"></div><div class="fld"><label for="nhi">'+L('bis','to')+'</label><input class="n" id="nhi" inputmode="numeric" value="15"></div><div class="fld"><label for="nst">'+L('Schritt kg','Step kg')+'</label><input class="n" id="nst" inputmode="decimal" value="'+fk(2.5)+'"></div></div>'+
+  '<div class="g3" style="grid-template-columns:1fr 1fr"><div class="fld"><label for="nlo">'+L('Wdh. von','Reps from')+'</label><input class="n" id="nlo" inputmode="numeric" value="10"></div><div class="fld"><label for="nhi">'+L('bis','to')+'</label><input class="n" id="nhi" inputmode="numeric" value="15"></div></div>'+
   '<button class="btn p w" data-a="savenewex">'+L('Anlegen und hinzufügen','Create and add')+'</button><button class="btn w" style="margin-top:8px" data-a="close">'+L('Abbrechen','Cancel')+'</button>';
 }
 function confirmSheet(){return '<h2>'+esc(S.sheet.title)+'</h2><p>'+esc(S.sheet.text)+'</p><button class="btn p w" data-a="cok">'+esc(S.sheet.ok||L('Ja','Yes'))+'</button><button class="btn w" style="margin-top:8px" data-a="close">'+L('Abbrechen','Cancel')+'</button>'}
@@ -893,9 +900,9 @@ const A={
   _del:id=>{S.sessions=S.sessions.filter(x=>x.id!==id);removeRec('sessions',id)},
   delsess:d=>ask(L('Training löschen?','Delete workout?'),L('Dieses Training wird endgültig gelöscht.','This workout will be deleted permanently.'),L('Löschen','Delete'),()=>{A._del(d.id);S.sheet=null;render()}),
   exsheet:d=>{S.sheet={type:'ex',ex:d.ex};sheetR()},
-  saverange:d=>{const lo=num($('rlo').value),hi=num($('rhi').value),st=num($('rst').value);
+  saverange:d=>{const lo=num($('rlo').value),hi=num($('rhi').value);
     if(!lo||!hi||lo>hi){toast(L('Bereich prüfen: „von“ muss kleiner als „bis“ sein.','Check the range: “from” must be lower than “to”.'));return}
-    S.settings.ov=S.settings.ov||{};S.settings.ov[d.ex]={r:[Math.round(lo),Math.round(hi)],s:st??0};saveSettings();S.sheet=null;
+    S.settings.ov=S.settings.ov||{};S.settings.ov[d.ex]={r:[Math.round(lo),Math.round(hi)]};saveSettings();S.sheet=null;
     const s=active();if(s)s.items.forEach((it,i)=>{if(it.ex===d.ex)delete S.drafts[s.id+'-'+i]});toast(L('Gespeichert.','Saved.'));render()},
   newex:()=>{S.sheet={type:'newex',name:S.q.trim()};sheetR()},
   popen:d=>{S.pick={di:+d.di,q:''};sheetR();const i=$('pksearch');if(i)i.focus()},
@@ -905,7 +912,7 @@ const A={
   newexp:d=>{S.sheet={type:'newex',name:S.pick.q.startsWith('@')?'':S.pick.q.trim(),back:{prog:S.sheet.id,di:+d.di}};sheetR()},
   savenewex:()=>{const n=$('nn').value.trim();if(!n){toast(L('Bitte Namen eingeben.','Please enter a name.'));return}
     const lo=num($('nlo').value)||10,hi=num($('nhi').value)||15;
-    const c={id:'c_'+uidg(),n,m:$('nm').value,t:$('nt').value,r:[Math.round(Math.min(lo,hi)),Math.round(Math.max(lo,hi))],s:num($('nst').value)??2.5};
+    const c={id:'c_'+uidg(),n,m:$('nm').value,t:$('nt').value,r:[Math.round(Math.min(lo,hi)),Math.round(Math.max(lo,hi))],s:2.5};
     S.settings.custom=[...(S.settings.custom||[]),c];saveSettings();
     const back=S.sheet.back;
     if(back){const p=S.programs.find(x=>x.id===back.prog);if(p){p.days[back.di].ex.push({ex:c.id,sets:3});saveProg(p)}S.pick={di:back.di,q:''};S.sheet={type:'prog',id:back.prog};render();return}
