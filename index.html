@@ -175,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.17';
+const APP_VERSION='3.18';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -242,10 +242,10 @@ function hist(ex,exclSid){
   const out=[];for(const s of sorted()){if(s.id===exclSid)continue;for(const it of s.items||[])if(it.ex===ex&&(it.sets||[]).length)out.push({s,it})}
   return out;
 }
-// Aufwärmsätze: ohne RIR („?“), während andere Sätze der Übung einen RIR haben, oder unter 70 % des stärksten Satzes
-// (geschätztes Maximum). Sie zählen weder für Vorschläge noch für die Wochensätze.
+// Aufwärmsatz: ohne RIR („?“) UND unter 70 % des stärksten Satzes der Übung (geschätztes Maximum).
+// Er zählt weder für Vorschläge noch für die Wochensätze.
 function isWarm(st,it,date){const mx=Math.max(...it.sets.map(x=>e1(x,it.rirT,it.ex,date)));
-  return (st.q==null&&it.sets.some(x=>x.q!=null))||e1(st,it.rirT,it.ex,date)<mx*.7}
+  return st.q==null&&e1(st,it.rirT,it.ex,date)<mx*.7}
 function workSets(it,date){const w=it.sets.filter(x=>!isWarm(x,it,date));return w.length?w:it.sets}
 function nWork(s,it){return (it.sets||[]).length?workSets(it,s.date).length:0}
 function topSet(it,date){let b=null,bv=-1;for(const st of it.sets){const v=e1(st,it.rirT,it.ex,date);if(v>bv){bv=v;b=st}}return b}
