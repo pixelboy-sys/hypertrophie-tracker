@@ -87,6 +87,7 @@ nav .in{display:flex;justify-content:space-evenly;max-width:760px;width:100%}
 nav button{flex:0 0 auto;background:none;border:0;color:#aeb2b9;min-height:60px;font-weight:600;font-size:14px;padding:6px 2px;white-space:nowrap}
 nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
 .ov{overscroll-behavior:contain;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 10px}
 .sh{background:var(--card);width:100%;max-width:760px;max-height:88%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;border-radius:16px 16px 0 0;padding:16px 14px 28px}
 .sh h2{font-size:26px;margin-bottom:8px}
 .fld{margin:10px 0}.fld>label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
@@ -174,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.12';
+const APP_VERSION='3.13';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -643,6 +644,11 @@ function fbSheet(){
    ms.map(m=>'<div class="card"><b>'+esc(mn(m))+'</b><div class="sm mut" style="margin-top:6px">Pump</div>'+grp(m,'pump',PUMP)+'<div class="sm mut" style="margin-top:6px">'+L('Anstrengung','Effort')+'</div>'+grp(m,'effort',EFF)+'<div class="sm mut" style="margin-top:6px">'+L('Gelenke','Joints')+'</div>'+grp(m,'joint',JOINT)+'</div>').join('')+
    '<button class="btn p w" data-a="fbsave">'+L('Speichern und beenden','Save and finish')+'</button><button class="btn w" style="margin-top:8px" data-a="close">'+L('Zurück','Back')+'</button>';
 }
+// Programm bearbeiten: Beim Öffnen wird der Stand gemerkt. Schließen ohne „Fertig“
+// (nach unten wischen oder daneben tippen) stellt diesen Stand wieder her.
+function progOpen(p){S.progOrig=JSON.parse(JSON.stringify(p));S.sheet={type:'prog',id:p.id}}
+function dropProg(){const o=S.progOrig;S.progOrig=null;if(!o)return;const i=S.programs.findIndex(x=>x.id===o.id);
+  if(i<0||JSON.stringify(S.programs[i])===JSON.stringify(o))return;S.programs[i]=o;saveProg(o);toast(L('Änderungen verworfen.','Changes discarded.'))}
 function progSheet(id){
   const p=S.programs.find(x=>x.id===id);if(!p)return '';
   return '<h2>'+L('Programm bearbeiten','Edit program')+'</h2><div class="fld"><label for="pn">Name</label><input class="n" style="text-align:left" id="pn" value="'+esc(p.name)+'"></div>'+
@@ -667,7 +673,7 @@ function sheetR(){
   const key=sh.type+':'+(sh.id||sh.ex||(sh.type==='gen'?S.gen.step:''));const old=o.querySelector('.sh');const top=old&&old.dataset.key===key?old.scrollTop:0;
   const inner=sh.type==='chart'?chartSheet():sh.type==='meas'?measSheet():sh.type==='gen'?genSheet():sh.type==='ex'?exSheet(sh.ex):sh.type==='fb'?fbSheet():sh.type==='prog'?progSheet(sh.id):sh.type==='newex'?newExSheet():confirmSheet();
   // Über dem Fotobetrachter (z. B. „Foto löschen?“) muss das Fenster darüber liegen
-  o.innerHTML='<div class="ov" data-a="ovbg"'+(S.viewer&&sh.type==='confirm'?' style="z-index:25"':'')+'><div class="sh" role="dialog" aria-modal="true" data-key="'+esc(key)+'">'+inner+'</div></div>';
+  o.innerHTML='<div class="ov" data-a="ovbg"'+(S.viewer&&sh.type==='confirm'?' style="z-index:25"':'')+'><div class="sh" role="dialog" aria-modal="true" data-key="'+esc(key)+'"><div class="grab" aria-hidden="true"></div>'+inner+'</div></div>';
   o.querySelector('.sh').scrollTop=top;
   if(sh.type==='prog')pickR();
   fitKb();
@@ -898,8 +904,9 @@ const A={
     S.sheet=null;S.q='';
     const s=active();if(s){s.items.push({ex:c.id,sets:[],rirT:rirFor(weekInfo(s.date))});replan(s);saveSess(s)}render()},
   close:()=>{if(S.sheet&&S.sheet.type==='confirm'){S.sheet=S.sheet.prev||null;sheetR();return}
+    if(S.sheet&&S.sheet.type==='prog'){dropProg();S.sheet=null;S.pick=null;render();return}
     const b=S.sheet&&S.sheet.back;S.sheet=b?{type:'prog',id:b.prog}:null;if(!b)S.pick=null;sheetR()},
-  ovbg:(d,ev)=>{if(ev.target.classList.contains('ov')){S.sheet=null;sheetR()}},
+  ovbg:(d,ev)=>{if(ev.target.classList.contains('ov'))A.close()},
   cok:()=>{const sh=S.sheet;S.sheet=sh.prev||null;sh.fn();sheetR()},
   genopen:()=>{S.gen=genNew();S.sheet={type:'gen'};sheetR()},
   gset:d=>{const g=S.gen;g[d.k]=['days','dur'].includes(d.k)?+d.v:d.v;if(d.k==='days'&&g.days<4)g.arms=false;sheetR()},
@@ -914,19 +921,19 @@ const A={
   gback:()=>{S.gen.step--;sheetR()},
   gcreate:()=>{const g=S.gen;const pl=genPlan(g);
     const p={id:uidg(),name:L('Mein Programm (','My program (')+pl.days.length+L(' Tage)',' days)'),days:pl.days.map((d,i)=>({name:L('Tag ','Day ')+(i+1)+' · '+d.label,ex:d.items.map(x=>({ex:x.ex,sets:x.sets}))}))};
-    S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.gen=null;S.sheet={type:'prog',id:p.id};render()},
+    S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.gen=null;progOpen(p);render()},
   usetpl:d=>{const t=TPL[+d.i];
     const days=t.days.map(dd=>({name:dd.name,ex:dd.ex.map(x=>{if(typeof x==='string')return {ex:x,sets:null};
       const [ex,sets,lo,hi]=x;S.settings.ov[ex]={...(S.settings.ov[ex]||{}),r:[lo,hi]};return {ex,sets}})}));
-    saveSettings();const p={id:uidg(),name:t.name,days};S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}S.sheet={type:'prog',id:p.id};render()},
+    saveSettings();const p={id:uidg(),name:t.name,days};S.programs.push(p);saveProg(p);if(!S.settings.activeProg){S.settings.activeProg=p.id;saveSettings()}progOpen(p);render()},
   actprog:d=>{S.settings.activeProg=d.id;saveSettings();render()},
-  editprog:d=>{S.pick=null;S.sheet={type:'prog',id:d.id};sheetR()},
+  editprog:d=>{S.pick=null;progOpen(S.programs.find(x=>x.id===d.id));sheetR()},
   delprog:d=>ask(L('Programm löschen?','Delete program?'),L('Das Programm wird gelöscht. Deine Trainings bleiben erhalten.','The program will be deleted. Your workouts are kept.'),L('Löschen','Delete'),()=>{S.programs=S.programs.filter(x=>x.id!==d.id);if(S.settings.activeProg===d.id){S.settings.activeProg='';saveSettings()}removeRec('programs',d.id);render()}),
   pday:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const di=+d.di;ask(L('„'+p.days[di].name+'“ löschen?','Delete “'+p.days[di].name+'”?'),L('Der Tag wird aus dem Programm entfernt. Deine bisherigen Trainings bleiben erhalten.','The day is removed from the program. Your past workouts are kept.'),L('Löschen','Delete'),()=>{p.days.splice(di,1);saveProg(p)})},
   paddday:()=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days.push({name:L('Tag ','Day ')+(p.days.length+1),ex:[]});saveProg(p);sheetR()},
   pset:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const a=p.days[+d.di].ex,i=+d.xi;const x=pex(a[i]);a[i]={ex:x.ex,sets:Math.max(1,(x.sets||3)+(+d.d))};saveProg(p);sheetR()},
   prm:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days[+d.di].ex.splice(+d.xi,1);saveProg(p);sheetR()},
-  psave:()=>{S.pick=null;const p=S.programs.find(x=>x.id===S.sheet.id);const n=$('pn').value.trim();if(n)p.name=n;saveProg(p);S.sheet=null;render()},
+  psave:()=>{S.pick=null;const p=S.programs.find(x=>x.id===S.sheet.id);const n=$('pn').value.trim();if(n)p.name=n;saveProg(p);S.progOrig=null;S.sheet=null;render()},
   savemeso:()=>{S.settings.meso={start:$('md').value||S.settings.meso.start,weeks:+$('mw').value};saveSettings();toast(L('Gespeichert.','Saved.'));render()},
   newmeso:()=>ask(L('Neuen Mesozyklus starten?','Start new mesocycle?'),L('Start ist heute. Jeder Muskel startet in der Mitte zwischen Start- und Endwert des letzten Zyklus.','It starts today. Each muscle starts halfway between the start and end value of the last cycle.'),L('Starten','Start'),()=>{
     const st=S.settings;for(const M of MUS){const v=baseFor(M.id);if(v==null)continue;const a=st.mstart[M.id]??v;const n=Math.max(1,Math.round((a+v)/2));st.vol[M.id]=n;st.mstart[M.id]=n}
@@ -958,6 +965,16 @@ document.addEventListener('pointerdown',ev=>{const hd=ev.target.closest('.dh');i
     // Nach dem Aufklappen den verschobenen Tag dort zeigen, wo der Finger losgelassen hat
     const s2=$('ovl').querySelector('.sh'),nc=s2&&s2.querySelectorAll('.dcard')[to];if(nc)s2.scrollTop+=nc.getBoundingClientRect().top-(y-20)};
   hd.addEventListener('pointermove',mv);hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end)});
+// Fenster nach unten wischen, wenn es ganz oben ist: schließt es wie „Abbrechen“ (Programm: Änderungen verwerfen)
+{let sw=null;
+document.addEventListener('touchstart',ev=>{const sh=ev.target.closest('.sh');if(!sh||ev.target.closest('.dh')||sh.scrollTop>0){sw=null;return}
+  sw={sh,y:ev.touches[0].clientY,t:Date.now(),dy:0,on:false}},{passive:true});
+document.addEventListener('touchmove',ev=>{if(!sw)return;const dy=ev.touches[0].clientY-sw.y;
+  if(!sw.on){if(dy<=0||sw.sh.scrollTop>0){sw=null;return}if(dy<8)return;sw.on=true;sw.y+=8;sw.sh.style.transition='none'}
+  ev.preventDefault();sw.dy=Math.max(0,ev.touches[0].clientY-sw.y);sw.sh.style.transform='translateY('+sw.dy+'px)'},{passive:false});
+document.addEventListener('touchend',()=>{if(!sw)return;const s=sw;sw=null;if(!s.on)return;
+  const fast=s.dy/Math.max(1,Date.now()-s.t)>.6;s.sh.style.transition='transform .2s ease-out';
+  if(s.dy>120||(fast&&s.dy>40)){s.sh.style.transform='translateY(100%)';setTimeout(()=>A.close(),180)}else s.sh.style.transform=''})}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f)f(b.dataset,ev)});
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='exsearch'){S.q=t.value;searchR();return}
