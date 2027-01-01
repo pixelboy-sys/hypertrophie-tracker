@@ -46,6 +46,7 @@ header .rir{background:var(--acc);color:#fff;font-weight:700;border-radius:8px;p
 main{max-width:760px;margin:0 auto;padding:14px 12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .mut{color:var(--mut)}.sm{font-size:14px}
+.dh{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;color:var(--mut);font-size:22px;padding:6px 8px 6px 0}.dcard.drag{position:relative;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.25)}.dcard.shift{transition:transform .15s}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sp{justify-content:space-between}
 .btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;font-weight:600}
@@ -171,7 +172,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.7';
+const APP_VERSION='3.8';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -305,7 +306,7 @@ function replan(s){
     const fromProg=pend.filter(i=>s.items[i].pp!=null);
     if(occ.length){const P=occ.reduce((a,o)=>a+o.sets,0);const extra=T-P;const n=occ.length;const base=Math.floor(extra/n),rem=extra-base*n;
       const low=s.vlow&&s.vlow[m];
-      for(const i of fromProg){const k=occ.findIndex(o=>o.di===s.day&&o.ex===s.items[i].ex);const pp=s.items[i].pp;
+      for(const i of fromProg){const k=occ.findIndex(o=>o.di===dayIdx(prog,s)&&o.ex===s.items[i].ex);const pp=s.items[i].pp;
         s.items[i].plan=low?Math.max(1,pp-1):clamp(pp+base+(k>=0&&k<rem?1:0),1,Math.min(MAXSETS,pp+2))}}
     // Übungen ohne Programm-Sätze (freies Training oder dazugenommen): Anteil pro Training aus der Trainingshäufigkeit
     const free=pend.filter(i=>!occ.length||s.items[i].pp==null);if(!free.length)continue;
@@ -329,7 +330,15 @@ function persist(store,key,val){tx(store,'readwrite',os=>os.put(store==='photos'
 function removeRec(store,key){tx(store,'readwrite',os=>os.delete(key)).catch(e=>toast(L('Löschen fehlgeschlagen.','Deleting failed.')))}
 function saveSettings(){persist('kv','settings',S.settings)}
 function saveSess(s){persist('sessions',s.id,s)}
-function saveProg(p){persist('programs',p.id,p)}
+// Jeder Programmtag hat eine feste Kennung. Trainings merken sich die Kennung statt der Position,
+// damit Verschieben und Löschen von Tagen alte Trainings nicht dem falschen Tag zuordnet.
+function saveProg(p){for(const d of p.days)if(!d.id)d.id=uidg();persist('programs',p.id,p)}
+function dayIdx(p,s){return p?p.days.findIndex(d=>d.id===s.dayId):-1}
+// Umstellung älterer Daten: Tage bekommen Kennungen, Trainings die Kennung ihres Tages statt der Position
+function migrateDays(){
+  for(const p of S.programs)if(p.days.some(d=>!d.id))saveProg(p);
+  for(const s of S.sessions)if(s.day!=null){const p=S.programs.find(x=>x.id===s.prog);const d=p&&p.days[s.day];if(d)s.dayId=d.id;delete s.day;saveSess(s)}
+}
 // Einstellungen aus älteren Versionen und Backups vervollständigen
 function normSettings(st){if(!st)return null;st.vol=st.vol||{};st.mstart=st.mstart||{};st.ov=st.ov||{};st.custom=st.custom||[];
   if(st.prio){delete st.prio;st.vol={};st.mstart={}}return st}
@@ -382,7 +391,7 @@ function vHome(){
     if(p&&p.days.length){
       // Programmtag: oben der nächste Tag in der Reihenfolge, darunter aufklappbar alle anderen Tage
       const di=(p.next||0)%p.days.length;
-      const lastDone=i=>{const x=sorted().filter(q=>q.status==='fertig'&&q.prog===p.id&&q.day===i).pop();if(!x)return L('noch nie gemacht','not done yet');const d=daysBetween(x.date,today());return d===0?L('zuletzt heute','last: today'):L('zuletzt vor '+d+' T.','last: '+d+' d ago')};
+      const lastDone=i=>{const x=sorted().filter(q=>q.status==='fertig'&&q.prog===p.id&&dayIdx(p,q)===i).pop();if(!x)return L('noch nie gemacht','not done yet');const d=daysBetween(x.date,today());return d===0?L('zuletzt heute','last: today'):L('zuletzt vor '+d+' T.','last: '+d+' d ago')};
       const preview=i=>p.days[i].ex.map(pex).map(x=>esc(exInfo(x.ex).n)).join(' · ');
       h+='<div class="card"><div class="sm mut">'+esc(p.name)+' · '+L('als Nächstes dran','next up')+'</div><h3 style="font-size:28px;margin:2px 0 4px">'+esc(p.days[di].name)+'</h3>'+
         '<div class="sm mut">'+preview(di)+'</div>'+
@@ -415,7 +424,7 @@ function vTrain(){
   const s=active();
   if(!s)return '<div class="card"><h2 class="h2">'+L('Kein aktives Training','No active workout')+'</h2><p class="mut">'+L('Starte unter „Heute“ ein freies Training oder einen Programmtag.','Start a free workout or a program day under “Today”.')+'</p><button class="btn p w" data-a="startfree">'+L('Freies Training starten','Start free workout')+'</button></div>';
   const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
-  let h='<div class="row sp" style="margin:2px 2px 10px"><h2 style="font-size:26px">'+(p?esc(p.days[s.day]?.name||L('Programmtag','Program day')):L('Freies Training','Free workout'))+'</h2><span class="mut sm">'+fdate(s.date)+'</span></div>';
+  let h='<div class="row sp" style="margin:2px 2px 10px"><h2 style="font-size:26px">'+(p?esc(p.days[dayIdx(p,s)]?.name||L('Programmtag','Program day')):L('Freies Training','Free workout'))+'</h2><span class="mut sm">'+fdate(s.date)+'</span></div>';
   s.items.forEach((it,i)=>{
     const e=exInfo(it.ex);const n0=(it.sets||[]).length;const nS=Math.max(it.plan||0,n0+1);const ck=s.id+'-'+i;const sgs=Array.from({length:nS},(_,j)=>suggest(it.ex,s,j,S.choice[ck]));const sg=sgs[n0];const h0=hist(it.ex,s.id);const last=h0.length?h0[h0.length-1]:null;const f=BWF[it.ex];
     const key=s.id+'-'+i;const dr=S.drafts[key]||{};
@@ -463,7 +472,7 @@ function vLog(){
   const ss=sorted().filter(s=>s.status==='fertig').reverse();
   if(!ss.length)return '<div class="card mut">'+L('Noch keine abgeschlossenen Trainings.','No finished workouts yet.')+'</div>';
   return ss.slice(0,120).map(s=>{const wi=weekInfo(s.date);const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
-    return '<div class="card"><div class="row sp"><b>'+fdate(s.date)+'</b><span class="sm mut">'+(p?esc(p.days[s.day]?.name||''):L('Frei','Free'))+' · '+L('Woche ','Week ')+wi.w+'</span></div>'+
+    return '<div class="card"><div class="row sp"><b>'+fdate(s.date)+'</b><span class="sm mut">'+(p?esc(p.days[dayIdx(p,s)]?.name||''):L('Frei','Free'))+' · '+L('Woche ','Week ')+wi.w+'</span></div>'+
     (s.items||[]).map(it=>'<div class="sm"><button class="btn s" style="border:0;padding:2px 0;min-height:32px;background:none;text-decoration:underline" data-a="exsheet" data-ex="'+esc(it.ex)+'">'+esc(exInfo(it.ex).n)+'</button>: '+it.sets.map(x=>esc(fw(it.ex,x.w))+' × '+x.r).join(', ')+'</div>').join('')+
     '<div class="row" style="margin-top:6px"><button class="btn s d" data-a="delsess" data-id="'+esc(s.id)+'">'+L('Training löschen','Delete workout')+'</button></div></div>'}).join('');
 }
@@ -630,7 +639,7 @@ function fbSheet(){
 function progSheet(id){
   const p=S.programs.find(x=>x.id===id);if(!p)return '';
   return '<h2>'+L('Programm bearbeiten','Edit program')+'</h2><div class="fld"><label for="pn">Name</label><input class="n" style="text-align:left" id="pn" value="'+esc(p.name)+'"></div>'+
-  p.days.map((d,di)=>'<div class="card"><div class="row sp"><input class="n" style="text-align:left;flex:1;font-weight:700" data-a2="dayname" data-di="'+di+'" value="'+esc(d.name)+'" aria-label="'+L('Name Tag ','Name day ')+(di+1)+'"><button class="btn s d" data-a="pday" data-di="'+di+'">'+L('Tag löschen','Delete day')+'</button></div>'+
+  p.days.map((d,di)=>'<div class="card dcard" data-di="'+di+'"><div class="row sp"><span class="dh" data-di="'+di+'" role="button" aria-label="'+L('Tag verschieben','Move day')+'">⠿</span><input class="n" style="text-align:left;flex:1;font-weight:700" data-a2="dayname" data-di="'+di+'" value="'+esc(d.name)+'" aria-label="'+L('Name Tag ','Name day ')+(di+1)+'"><button class="btn s d" data-a="pday" data-di="'+di+'">'+L('Tag löschen','Delete day')+'</button></div>'+
     d.ex.map(pex).map((x,xi)=>'<div class="logrow"><b>'+(xi+1)+'</b><span>'+esc(exInfo(x.ex).n)+(x.sets?' <span class="mut sm">· '+x.sets+' '+L('Sätze','sets')+'</span>':'')+'</span><span class="row"><button class="btn s" data-a="pset" data-di="'+di+'" data-xi="'+xi+'" data-d="-1" aria-label="'+L('Weniger Sätze','Fewer sets')+'">−</button><button class="btn s" data-a="pset" data-di="'+di+'" data-xi="'+xi+'" data-d="1" aria-label="'+L('Mehr Sätze','More sets')+'">+</button><button class="btn s" data-a="pmv" data-di="'+di+'" data-xi="'+xi+'" data-d="-1" aria-label="'+L('Nach oben','Move up')+'">↑</button><button class="btn s d" data-a="prm" data-di="'+di+'" data-xi="'+xi+'" aria-label="'+L('Entfernen','Remove')+'">✕</button></span></div>').join('')+
     (S.pick&&S.pick.di===di?'<div style="margin-top:10px"><div class="row sp"><b>'+L('Übung hinzufügen','Add exercise')+'</b><button class="btn s" data-a="pclose">'+L('Fertig','Done')+'</button></div>'+
       '<input class="n" style="text-align:left;margin-top:8px" id="pksearch" data-free="1" placeholder="'+L('Übung suchen, z. B. Lateral Raise','Search exercise, e.g. Lateral Raise')+'" value="'+esc(S.pick.q.startsWith('@')?'':S.pick.q)+'">'+
@@ -790,7 +799,7 @@ function genSheet(){
 /* ---------- Aktionen ---------- */
 function newSession(prog,day){
   const s={id:uidg(),date:today(),start:Date.now(),status:'aktiv',items:[],feedback:{},recovery:{},vdelta:{}};
-  if(prog){s.prog=prog.id;s.day=day;s.items=prog.days[day].ex.map(pex).map(x=>({ex:x.ex,sets:[],pp:x.sets??null}))}
+  if(prog){for(const d of prog.days)if(!d.id){saveProg(prog);break}s.prog=prog.id;s.dayId=prog.days[day].id;s.items=prog.days[day].ex.map(pex).map(x=>({ex:x.ex,sets:[],pp:x.sets??null}))}
   s.items.forEach(it=>it.rirT=rirFor(weekInfo(s.date)));
   replan(s);S.sessions.push(s);saveSess(s);S.view='train';render();
 }
@@ -858,7 +867,7 @@ const A={
     S.fb={};for(const it of s.items)if(it.sets.length)S.fb[exInfo(it.ex).m]={pump:1,effort:1,joint:0};S.sheet={type:'fb'};sheetR()},
   fb:d=>{S.fb[d.m][d.f]=+d.k;sheetR()},
   fbsave:()=>{const s=active();s.feedback=S.fb;s.items=s.items.filter(it=>it.sets.length);s.status='fertig';s.end=Date.now();saveSess(s);
-    if(s.prog){const p=S.programs.find(x=>x.id===s.prog);if(p){p.next=((s.day||0)+1)%p.days.length;saveProg(p)}}
+    if(s.prog){const p=S.programs.find(x=>x.id===s.prog);const di=dayIdx(p,s);if(p&&di>=0){p.next=(di+1)%p.days.length;saveProg(p)}}
     S.sheet=null;S.view='home';S.drafts={};toast(L('Training gespeichert.','Workout saved.'));render()},
   discard:()=>{const s=active();ask(L('Training verwerfen?','Discard workout?'),L('Alle Sätze dieses Trainings werden gelöscht.','All sets of this workout will be deleted.'),L('Verwerfen','Discard'),()=>{A._del(s.id);S.sheet=null;S.view='home';render()})},
   _del:id=>{S.sessions=S.sessions.filter(x=>x.id!==id);removeRec('sessions',id)},
@@ -907,7 +916,7 @@ const A={
   actprog:d=>{S.settings.activeProg=d.id;saveSettings();render()},
   editprog:d=>{S.pick=null;S.sheet={type:'prog',id:d.id};sheetR()},
   delprog:d=>ask(L('Programm löschen?','Delete program?'),L('Das Programm wird gelöscht. Deine Trainings bleiben erhalten.','The program will be deleted. Your workouts are kept.'),L('Löschen','Delete'),()=>{S.programs=S.programs.filter(x=>x.id!==d.id);if(S.settings.activeProg===d.id){S.settings.activeProg='';saveSettings()}removeRec('programs',d.id);render()}),
-  pday:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days.splice(+d.di,1);p.next=0;saveProg(p);sheetR()},
+  pday:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const di=+d.di;p.days.splice(di,1);if((p.next||0)>di)p.next--;if(p.next>=p.days.length)p.next=0;saveProg(p);sheetR()},
   paddday:()=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days.push({name:L('Tag ','Day ')+(p.days.length+1),ex:[]});saveProg(p);sheetR()},
   pmv:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const a=p.days[+d.di].ex,i=+d.xi;if(i>0){[a[i-1],a[i]]=[a[i],a[i-1]];saveProg(p);sheetR()}},
   pset:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);const a=p.days[+d.di].ex,i=+d.xi;const x=pex(a[i]);a[i]={ex:x.ex,sets:Math.max(1,(x.sets||3)+(+d.d))};saveProg(p);sheetR()},
@@ -922,6 +931,20 @@ const A={
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='Hypertrophie-Backup '+today()+'.json';
     document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 };
+// Programmtage per Griff verschieben. Der „nächste Tag“ bleibt an seiner Stelle.
+document.addEventListener('pointerdown',ev=>{const hd=ev.target.closest('.dh');if(!hd)return;ev.preventDefault();
+  const sh=hd.closest('.sh'),cards=[...sh.querySelectorAll('.dcard')],from=+hd.dataset.di,card=cards[from];
+  const st=sh.scrollTop,top0=c=>c.getBoundingClientRect().top+sh.scrollTop,tops=cards.map(top0),hs=cards.map(c=>c.offsetHeight+12);
+  let to=from,y=ev.clientY,run=true;card.classList.add('drag');cards.forEach(c=>{if(c!==card)c.classList.add('shift')});hd.setPointerCapture(ev.pointerId);
+  const upd=()=>{const dy=y-ev.clientY+sh.scrollTop-st;card.style.transform='translateY('+dy+'px)';const mid=tops[from]+dy+hs[from]/2;
+    to=from;for(let i=0;i<cards.length;i++){if(i===from)continue;const m=tops[i]+hs[i]/2;if(i>from&&mid>m)to=i;if(i<from&&mid<m&&to===from)to=i}
+    cards.forEach((c,i)=>{if(i===from)return;c.style.transform=i>from&&i<=to?'translateY(-'+hs[from]+'px)':i<from&&i>=to?'translateY('+hs[from]+'px)':''})};
+  // Am Rand des Fensters mitscrollen, damit man auch weit entfernte Stellen erreicht
+  const tick=()=>{if(!run)return;const r=sh.getBoundingClientRect();const e=60;const v=y<r.top+e?-(r.top+e-y)/4:y>r.bottom-e?(y-(r.bottom-e))/4:0;if(v){sh.scrollTop+=v;upd()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
+  const mv=e=>{y=e.clientY;upd()};
+  const end=()=>{run=false;hd.removeEventListener('pointermove',mv);hd.removeEventListener('pointerup',end);hd.removeEventListener('pointercancel',end);
+    const p=S.programs.find(x=>x.id===S.sheet.id);if(p&&to!==from){const [d]=p.days.splice(from,1);p.days.splice(to,0,d);saveProg(p)}sheetR()};
+  hd.addEventListener('pointermove',mv);hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end)});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f)f(b.dataset,ev)});
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='exsearch'){S.q=t.value;searchR();return}
@@ -945,7 +968,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
       for(const s of j.sessions||[]){if(!s.id)continue;const i=S.sessions.findIndex(x=>x.id===s.id);if(i>=0)S.sessions[i]=s;else S.sessions.push(s);saveSess(s)}
       for(const p of j.programs||[]){if(!p.id)continue;const i=S.programs.findIndex(x=>x.id===p.id);if(i>=0)S.programs[i]=p;else S.programs.push(p);saveProg(p)}
       for(const m of j.measures||[]){if(!m.id)continue;const i=S.measures.findIndex(x=>x.id===m.id);if(i>=0)S.measures[i]=m;else S.measures.push(m);persist('measures',m.id,m)}
-      toast(L('Backup eingespielt.','Backup restored.'));render()})});t.value=''}});
+      migrateDays();toast(L('Backup eingespielt.','Backup restored.'));render()})});t.value=''}});
 
 /* ---------- Rahmenhöhe ---------- */
 // Safari rechnet in einer App vom Home-Bildschirm die Bildschirmhöhe ohne die Statusleiste, obwohl die App darunter
@@ -987,7 +1010,7 @@ render();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   const [st,ss,ps,lg,ms,ph]=await Promise.all([tx('kv','readonly',os=>os.get('settings')),tx('sessions','readonly',os=>os.getAll()),tx('programs','readonly',os=>os.getAll()),tx('kv','readonly',os=>os.get('lang')),tx('measures','readonly',os=>os.getAll()),tx('photos','readonly',os=>os.getAll())]);
   S.measures=ms||[];S.photos=ph||[];
-  if(lg)S.lang=lg;S.settings=normSettings(st||null);S.sessions=ss||[];S.programs=ps||[];S.sLoaded=true;render();
+  if(lg)S.lang=lg;S.settings=normSettings(st||null);S.sessions=ss||[];S.programs=ps||[];migrateDays();S.sLoaded=true;render();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   checkUpdate();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
