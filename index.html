@@ -129,7 +129,7 @@ nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
 {
 const MUS=[
 {id:'brust',n:'Brust',en:'Chest'},{id:'bizeps',n:'Bizeps',en:'Biceps'},{id:'trizeps',n:'Trizeps',en:'Triceps'},{id:'seite',n:'Seitliche Schulter',en:'Side Delts'},{id:'ruecken',n:'Rücken',en:'Back'},{id:'hinten',n:'Hintere Schulter',en:'Rear Delts'},
-{id:'vorne',n:'Vordere Schulter',en:'Front Delts'},{id:'quad',n:'Quadrizeps',en:'Quads'},{id:'beuger',n:'Beinbeuger',en:'Hamstrings'},{id:'gesaess',n:'Gesäß',en:'Glutes'},{id:'waden',n:'Waden',en:'Calves'},{id:'bauch',n:'Bauch',en:'Abs'},{id:'nacken',n:'Nacken',en:'Neck'}];
+{id:'vorne',n:'Vordere Schulter',en:'Front Delts'},{id:'quad',n:'Quadrizeps',en:'Quads'},{id:'gesaess',n:'Gesäß / Beinbeuger',en:'Glutes / Hamstrings'},{id:'waden',n:'Waden',en:'Calves'},{id:'bauch',n:'Bauch',en:'Abs'},{id:'nacken',n:'Nacken',en:'Neck'}];
 const MM=Object.fromEntries(MUS.map(m=>[m.id,m]));
 // id, Name, Muskel, Typ (c=Grundübung, i=Isolation), Wiederholungsbereich, Gewichtsschritt in kg, deutscher Name (nur für die Suche)
 const LIB=[
@@ -149,13 +149,13 @@ const LIB=[
 ['skullcrusher','Skull Crusher','trizeps','i',8,12,2.5,'Skullcrusher'],['enges_bank','Close-Grip Bench Press','trizeps','c',6,10,2.5,'Enges Bankdrücken'],
 ['kniebeuge','Barbell Squat','quad','c',5,8,5,'Kniebeugen'],['hackenschmidt','Hack Squat','quad','c',8,12,5,'Hackenschmidt'],['beinpresse','Leg Press','quad','c',10,15,10,'Beinpresse'],
 ['beinstrecker','Leg Extension','quad','i',12,20,5,'Beinstrecker'],['bulgarian','Bulgarian Split Squat','quad','c',8,12,2,'Bulgarian Split Squat'],
-['rdl','Romanian Deadlift','beuger','c',6,10,5,'Rumänisches Kreuzheben'],['beincurl_l','Lying Leg Curl','beuger','i',10,15,2.5,'Beincurl liegend'],['beincurl_s','Seated Leg Curl','beuger','i',10,15,2.5,'Beincurl sitzend'],
+['rdl','Romanian Deadlift','gesaess','c',6,10,5,'Rumänisches Kreuzheben'],['beincurl_l','Lying Leg Curl','gesaess','i',10,15,2.5,'Beincurl liegend'],['beincurl_s','Seated Leg Curl','gesaess','i',10,15,2.5,'Beincurl sitzend'],
 ['hipthrust','Barbell Hip Thrust','gesaess','c',8,12,5,'Hip Thrust'],['waden_st','Standing Calf Raise','waden','i',10,20,5,'Wadenheben stehend'],['waden_si','Seated Calf Raise','waden','i',12,20,5,'Wadenheben sitzend'],
 ['kabelcrunch','Cable Crunch','bauch','i',10,20,2.5,'Crunch am Kabel'],['abwheel','Ab Wheel Rollout','bauch','i',8,15,0,'Ab-Wheel'],
 ['konzentration','Concentration Curl','bizeps','i',10,15,1,'Konzentrationscurls (Kurzhantel)'],['kabel_curl_liegend','Lying Cable Curl','bizeps','i',10,15,2.5,'Liegende Kabel-Curls (Kabelzug oben)'],
 ['fly_flach','Dumbbell Fly','brust','i',10,15,2,'Fliegende (Kurzhanteln, flache Bank)'],['fly_schraeg','Incline Dumbbell Fly','brust','i',10,15,2,'Fliegende (Kurzhanteln, Schrägbank)'],
 ['waden_einbein','Single-Leg Calf Raise','waden','i',15,20,2,'Wadenheben einbeinig (Körpergewicht)'],['shrugs_kh','Dumbbell Shrug','nacken','i',10,15,2,'Shrugs (Kurzhanteln)'],['beinheben','Hanging Leg Raise','bauch','i',10,20,1,'Beinheben hängend'],
-['liegestuetz','Push-Up','brust','c',8,20,0,'Liegestütz'],['cable_fly_einarm','Single-Arm Cable Fly','brust','i',12,20,1.25,'Cable Fly einarmig'],['cable_fly_low','Low-to-High Cable Fly','brust','i',12,20,1.25,'Cable Fly von unten nach oben'],['chinup','Chin-Ups','ruecken','c',6,12,2.5,'Klimmzüge Untergriff'],['row_chest_kh','Chest-Supported Dumbbell Row','ruecken','c',8,12,2,'Rudern auf der Schrägbank (Kurzhanteln)'],['tbar','T-Bar Row','ruecken','c',8,12,2.5,'T-Bar-Rudern'],['row_ma','Machine Row','ruecken','c',8,12,5,'Rudermaschine'],['lat_einarm','Single-Arm Cable Pulldown','ruecken','i',10,15,1.25,'Latzug einarmig'],['lean_lat','Lean-Away Cable Lateral Raise','seite','i',12,20,1.25,'Seitheben am Kabel zur Seite gelehnt'],['arnold','Arnold Press','vorne','c',8,12,2,'Arnold-Press'],['sp_ma','Machine Shoulder Press','vorne','c',8,12,5,'Schulterpresse (Maschine)'],['rev_fly_kabel','Cable Reverse Fly','hinten','i',12,20,1.25,'Reverse Fly am Kabel'],['bayes','Bayesian Cable Curl','bizeps','i',10,15,1.25,'Bayesian Curl am Kabel'],['spider','Spider Curl','bizeps','i',10,15,1,'Spider Curl'],['reverse_curl','Reverse Curl','bizeps','i',10,15,2.5,'Curls im Obergriff'],['rope_hammer','Cable Rope Hammer Curl','bizeps','i',10,15,2.5,'Hammercurl am Kabel mit Seil'],['kh_overhead','Dumbbell Overhead Triceps Extension','trizeps','i',10,15,2,'Trizepsstrecken über Kopf (Kurzhantel)'],['kickback','Cable Triceps Kickback','trizeps','i',12,20,1.25,'Trizeps-Kickback am Kabel'],['pushdown_einarm','Single-Arm Triceps Pushdown','trizeps','i',12,20,1.25,'Trizepsdrücken einarmig'],['bankdips','Bench Dips','trizeps','c',10,20,0,'Dips an der Bank'],['goblet','Goblet Squat','quad','c',8,15,2,'Goblet Squat (Kurzhantel)'],['frontsquat','Front Squat','quad','c',6,10,2.5,'Frontkniebeugen'],['lunge','Walking Lunge','quad','c',8,12,2,'Ausfallschritte gehend'],['stepup','Step-Up','quad','c',8,12,2,'Step-Ups auf die Bank'],['kh_rdl','Dumbbell Romanian Deadlift','beuger','c',8,12,2,'Rumänisches Kreuzheben (Kurzhanteln)'],['nordic','Nordic Hamstring Curl','beuger','i',4,10,0,'Nordic Curls'],['goodmorning','Good Morning','beuger','c',8,12,2.5,'Good Mornings'],['glutebridge','Single-Leg Glute Bridge','gesaess','c',10,20,2.5,'Beckenheben einbeinig'],['glute_kick','Cable Glute Kickback','gesaess','i',12,20,1.25,'Gesäß-Kickback am Kabel'],['abduktor','Hip Abduction Machine','gesaess','i',12,20,5,'Abduktoren-Maschine'],['lp_calf','Leg Press Calf Raise','waden','i',12,20,5,'Wadenheben an der Beinpresse'],['kh_calf','Dumbbell Calf Raise','waden','i',12,20,2,'Wadenheben mit Kurzhantel'],['crunch','Crunch','bauch','i',12,25,1.25,'Crunches'],['knee_raise','Hanging Knee Raise','bauch','i',10,20,0,'Knieheben hängend'],['lh_shrug','Barbell Shrug','nacken','i',10,15,2.5,'Shrugs (Langhantel)'],['reverse_crunch','Reverse Crunch','bauch','i',8,20,0,'Knieheben im Liegen'],['lying_lr','Lying Leg Raise','bauch','i',8,20,0,'Beinheben im Liegen'],['incline_kr','Incline Bench Knee Raise','bauch','i',8,20,0,'Knieheben auf der Schrägbank'],['incline_lr','Incline Bench Leg Raise','bauch','i',8,20,0,'Beinheben auf der Schrägbank'],['captains','Captain\'s Chair Knee Raise','bauch','i',8,20,0,'Knieheben an der Dip-Station'],['toes_bar','Toes to Bar','bauch','i',8,20,0,'Füße zur Stange'],['dragonflag','Dragon Flag','bauch','i',4,10,0,'Drachenfahne'],['vup','V-Up','bauch','i',8,20,0,'Klappmesser'],['ab_ma','Machine Crunch','bauch','i',8,20,2.5,'Bauchmaschine']];
+['liegestuetz','Push-Up','brust','c',8,20,0,'Liegestütz'],['cable_fly_einarm','Single-Arm Cable Fly','brust','i',12,20,1.25,'Cable Fly einarmig'],['cable_fly_low','Low-to-High Cable Fly','brust','i',12,20,1.25,'Cable Fly von unten nach oben'],['chinup','Chin-Ups','ruecken','c',6,12,2.5,'Klimmzüge Untergriff'],['row_chest_kh','Chest-Supported Dumbbell Row','ruecken','c',8,12,2,'Rudern auf der Schrägbank (Kurzhanteln)'],['tbar','T-Bar Row','ruecken','c',8,12,2.5,'T-Bar-Rudern'],['row_ma','Machine Row','ruecken','c',8,12,5,'Rudermaschine'],['lat_einarm','Single-Arm Cable Pulldown','ruecken','i',10,15,1.25,'Latzug einarmig'],['lean_lat','Lean-Away Cable Lateral Raise','seite','i',12,20,1.25,'Seitheben am Kabel zur Seite gelehnt'],['arnold','Arnold Press','vorne','c',8,12,2,'Arnold-Press'],['sp_ma','Machine Shoulder Press','vorne','c',8,12,5,'Schulterpresse (Maschine)'],['rev_fly_kabel','Cable Reverse Fly','hinten','i',12,20,1.25,'Reverse Fly am Kabel'],['bayes','Bayesian Cable Curl','bizeps','i',10,15,1.25,'Bayesian Curl am Kabel'],['spider','Spider Curl','bizeps','i',10,15,1,'Spider Curl'],['reverse_curl','Reverse Curl','bizeps','i',10,15,2.5,'Curls im Obergriff'],['rope_hammer','Cable Rope Hammer Curl','bizeps','i',10,15,2.5,'Hammercurl am Kabel mit Seil'],['kh_overhead','Dumbbell Overhead Triceps Extension','trizeps','i',10,15,2,'Trizepsstrecken über Kopf (Kurzhantel)'],['kickback','Cable Triceps Kickback','trizeps','i',12,20,1.25,'Trizeps-Kickback am Kabel'],['pushdown_einarm','Single-Arm Triceps Pushdown','trizeps','i',12,20,1.25,'Trizepsdrücken einarmig'],['bankdips','Bench Dips','trizeps','c',10,20,0,'Dips an der Bank'],['goblet','Goblet Squat','quad','c',8,15,2,'Goblet Squat (Kurzhantel)'],['frontsquat','Front Squat','quad','c',6,10,2.5,'Frontkniebeugen'],['lunge','Walking Lunge','quad','c',8,12,2,'Ausfallschritte gehend'],['stepup','Step-Up','quad','c',8,12,2,'Step-Ups auf die Bank'],['kh_rdl','Dumbbell Romanian Deadlift','gesaess','c',8,12,2,'Rumänisches Kreuzheben (Kurzhanteln)'],['nordic','Nordic Hamstring Curl','gesaess','i',4,10,0,'Nordic Curls'],['goodmorning','Good Morning','gesaess','c',8,12,2.5,'Good Mornings'],['glutebridge','Single-Leg Glute Bridge','gesaess','c',10,20,2.5,'Beckenheben einbeinig'],['glute_kick','Cable Glute Kickback','gesaess','i',12,20,1.25,'Gesäß-Kickback am Kabel'],['abduktor','Hip Abduction Machine','gesaess','i',12,20,5,'Abduktoren-Maschine'],['lp_calf','Leg Press Calf Raise','waden','i',12,20,5,'Wadenheben an der Beinpresse'],['kh_calf','Dumbbell Calf Raise','waden','i',12,20,2,'Wadenheben mit Kurzhantel'],['crunch','Crunch','bauch','i',12,25,1.25,'Crunches'],['knee_raise','Hanging Knee Raise','bauch','i',10,20,0,'Knieheben hängend'],['lh_shrug','Barbell Shrug','nacken','i',10,15,2.5,'Shrugs (Langhantel)'],['reverse_crunch','Reverse Crunch','bauch','i',8,20,0,'Knieheben im Liegen'],['lying_lr','Lying Leg Raise','bauch','i',8,20,0,'Beinheben im Liegen'],['incline_kr','Incline Bench Knee Raise','bauch','i',8,20,0,'Knieheben auf der Schrägbank'],['incline_lr','Incline Bench Leg Raise','bauch','i',8,20,0,'Beinheben auf der Schrägbank'],['captains','Captain\'s Chair Knee Raise','bauch','i',8,20,0,'Knieheben an der Dip-Station'],['toes_bar','Toes to Bar','bauch','i',8,20,0,'Füße zur Stange'],['dragonflag','Dragon Flag','bauch','i',4,10,0,'Drachenfahne'],['vup','V-Up','bauch','i',8,20,0,'Klappmesser'],['ab_ma','Machine Crunch','bauch','i',8,20,2.5,'Bauchmaschine']];
 const TPL=[
 {name:'Arms / Legs / Push / Pull',days:[
  {name:'Arms',ex:[['lh_curl',3,8,12],['skullcrusher',3,8,12],['konzentration',3,10,15],['trizeps_kabel',3,10,15],['seitheben_kh',3,12,15],['hammer',2,10,15]]},
@@ -175,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.16';
+const APP_VERSION='3.17';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -358,6 +358,15 @@ function nextIdx(p){if(!p||!p.days.length)return 0;
   const last=sorted().filter(s=>s.status==='fertig'&&s.prog===p.id&&dayIdx(p,s)>=0).pop();
   return last?(dayIdx(p,last)+1)%p.days.length:0}
 // Umstellung älterer Daten: Tage bekommen Kennungen, Trainings die Kennung ihres Tages statt der Position
+// Umstellung älterer Daten: Beinbeuger ('beuger') und Gesäß sind ein Muskel ('gesaess').
+// Wochenziele werden addiert, Feedback und Erholungsangaben übernommen, wo für Gesäß noch nichts steht.
+function migrateMuscles(){const st=S.settings;if(!st)return;let ch=false;const A='beuger',B='gesaess';
+  for(const k of ['vol','mstart']){const o=st[k];if(o&&o[A]!=null){o[B]=(o[B]||0)+o[A];delete o[A];ch=true}}
+  const w=st.wstart;if(w&&w[A]){w[B]=w[B]&&w[B].w===w[A].w?{w:w[B].w,v:w[B].v+w[A].v}:(w[B]||w[A]);delete w[A];ch=true}
+  for(const c of st.custom||[])if(c.m===A){c.m=B;ch=true}
+  if(ch)saveSettings();
+  for(const s of S.sessions){let c=false;for(const k of ['feedback','recovery','vdelta','vcap','vlow']){const o=s[k];if(o&&A in o){if(!(B in o))o[B]=o[A];delete o[A];c=true}}if(c)saveSess(s)}
+}
 function migrateDays(){
   for(const p of S.programs)if(p.days.some(d=>!d.id)||'next' in p){delete p.next;saveProg(p)}
   for(const s of S.sessions)if(s.day!=null){const p=S.programs.find(x=>x.id===s.prog);const d=p&&p.days[s.day];if(d)s.dayId=d.id;delete s.day;saveSess(s)}
@@ -719,12 +728,12 @@ const RANK={brust:['bankdruecken','kh_schraeg','kh_bank','schraeg_lh','dips','br
  vorne:['schulterdr_kh','schulterdr_lh','arnold','sp_ma'],hinten:['facepull','reverse_bf','reverse_fly','rev_fly_kabel'],
  bizeps:['kh_curl','schraeg_curl','lh_curl','hammer','kabel_curl','scott_curl','sz_curl','konzentration','kabel_curl_liegend','bayes','spider','reverse_curl','rope_hammer'],
  trizeps:['trizeps_kabel','overhead_kabel','skullcrusher','enges_bank','kh_overhead','kickback','pushdown_einarm','bankdips'],quad:['kniebeuge','beinpresse','hackenschmidt','bulgarian','beinstrecker','goblet','frontsquat','lunge','stepup'],
- beuger:['rdl','beincurl_l','beincurl_s','kh_rdl','nordic','goodmorning'],gesaess:['hipthrust','glutebridge','glute_kick','abduktor'],waden:['waden_st','waden_si','waden_einbein','lp_calf','kh_calf'],bauch:['kabelcrunch','beinheben','reverse_crunch','ab_ma','abwheel','crunch','knee_raise','incline_kr','incline_lr','lying_lr','captains','toes_bar','dragonflag','vup'],nacken:['shrugs_kh','lh_shrug']};
+ gesaess:['rdl','beincurl_l','beincurl_s','kh_rdl','nordic','goodmorning','hipthrust','glutebridge','glute_kick','abduktor'],waden:['waden_st','waden_si','waden_einbein','lp_calf','kh_calf'],bauch:['kabelcrunch','beinheben','reverse_crunch','ab_ma','abwheel','crunch','knee_raise','incline_kr','incline_lr','lying_lr','captains','toes_bar','dragonflag','vup'],nacken:['shrugs_kh','lh_shrug']};
 // Start-Wochensätze für Fortgeschrittene, angelehnt an die üblichen Richtwerte für das Minimum mit Wachstum
-const GV={brust:10,ruecken:10,seite:8,hinten:6,vorne:4,bizeps:8,trizeps:6,quad:8,beuger:6,gesaess:4,waden:6,bauch:4,nacken:4};
+const GV={brust:10,ruecken:10,seite:8,hinten:6,vorne:4,bizeps:8,trizeps:6,quad:8,gesaess:10,waden:6,bauch:4,nacken:4};
 // Reihenfolge im Training: große Muskeln zuerst
-const BIG=['quad','ruecken','brust','beuger','gesaess','vorne','seite','hinten','trizeps','bizeps','waden','bauch','nacken'];
-const UPPER=['brust','ruecken','seite','hinten','vorne','bizeps','trizeps','nacken'],LOWER=['quad','beuger','gesaess','waden','bauch'];
+const BIG=['quad','ruecken','brust','gesaess','vorne','seite','hinten','trizeps','bizeps','waden','bauch','nacken'];
+const UPPER=['brust','ruecken','seite','hinten','vorne','bizeps','trizeps','nacken'],LOWER=['quad','gesaess','waden','bauch'];
 const PUSH=['brust','vorne','seite','trizeps'],PULL=['ruecken','hinten','bizeps','nacken'],ARMS=['bizeps','trizeps','seite','hinten'];
 const SESS={30:10,45:14,60:18,75:22,90:26};
 const GSTEPS=['exp','days','dur','split','eq','mus','focus','likes','sum'];
@@ -1013,7 +1022,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
       for(const s of j.sessions||[]){if(!s.id)continue;const i=S.sessions.findIndex(x=>x.id===s.id);if(i>=0)S.sessions[i]=s;else S.sessions.push(s);saveSess(s)}
       for(const p of j.programs||[]){if(!p.id)continue;const i=S.programs.findIndex(x=>x.id===p.id);if(i>=0)S.programs[i]=p;else S.programs.push(p);saveProg(p)}
       for(const m of j.measures||[]){if(!m.id)continue;const i=S.measures.findIndex(x=>x.id===m.id);if(i>=0)S.measures[i]=m;else S.measures.push(m);persist('measures',m.id,m)}
-      migrateDays();toast(L('Backup eingespielt.','Backup restored.'));render()})});t.value=''}});
+      migrateDays();migrateMuscles();toast(L('Backup eingespielt.','Backup restored.'));render()})});t.value=''}});
 
 /* ---------- Rahmenhöhe ---------- */
 // Safari rechnet in einer App vom Home-Bildschirm die Bildschirmhöhe ohne die Statusleiste, obwohl die App darunter
@@ -1055,7 +1064,7 @@ render();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   const [st,ss,ps,lg,ms,ph]=await Promise.all([tx('kv','readonly',os=>os.get('settings')),tx('sessions','readonly',os=>os.getAll()),tx('programs','readonly',os=>os.getAll()),tx('kv','readonly',os=>os.get('lang')),tx('measures','readonly',os=>os.getAll()),tx('photos','readonly',os=>os.getAll())]);
   S.measures=ms||[];S.photos=ph||[];
-  if(lg)S.lang=lg;S.settings=normSettings(st||null);S.sessions=ss||[];S.programs=ps||[];migrateDays();S.sLoaded=true;render();
+  if(lg)S.lang=lg;S.settings=normSettings(st||null);S.sessions=ss||[];S.programs=ps||[];migrateDays();migrateMuscles();S.sLoaded=true;render();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
   checkUpdate();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
