@@ -175,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.19';
+const APP_VERSION='3.20';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -220,13 +220,11 @@ function weekInfo(s){
   return {w,N,deload:w===N+1,over:w>N+1,before:today()<st.meso.start};
 }
 function rirFor(wi){if(wi.deload||wi.over)return 4;const w=clamp(wi.w,1,wi.N);return wi.N<=1?2:Math.max(0,Math.round(3*(wi.N-w)/(wi.N-1)))}
-// Wochenziel eines Muskels: gespeicherter Wert, sonst die Satzzahl der letzten Woche mit Sätzen in diesem Mesozyklus (Messwoche).
-// Untergrenze: die Wochensätze des aktiven Programms. Eine verpasste oder kürzere Woche zieht das Wochenziel nicht darunter.
 function setsInWeekNo(m,k){let n=0;for(const s of S.sessions){if(weekInfo(s).w!==k)continue;for(const it of s.items||[])if(exInfo(it.ex).m===m)n+=nWork(s,it)}return n}
 function progWeek(m){const p=S.settings&&S.programs.find(x=>x.id===S.settings.activeProg);if(!p)return 0;
   return p.days.reduce((a,d)=>a+d.ex.map(pex).filter(x=>exInfo(x.ex).m===m).reduce((b,x)=>b+(x.sets||3),0),0)}
-function baseFor(m,sess){const P=progWeek(m);const v=S.settings&&S.settings.vol&&S.settings.vol[m];if(v!=null)return Math.max(v,P);const w=weekInfo(sess).w;for(let k=w-1;k>=1;k--){const n=setsInWeekNo(m,k);if(n>0)return Math.max(n,P)}return P||null}
-function targetFor(m,sess){const b=baseFor(m,sess);if(b==null)return null;return weekInfo(sess).deload?Math.ceil(b/2):b}
+// Orientierung für die Wochenübersicht: die Sätze pro Woche laut aktivem Programm (Deload: halbiert). Keine Vorgabe, die verteilt wird.
+function progTarget(m,sess){const P=progWeek(m);if(!P)return null;return weekInfo(sess).deload?Math.ceil(P/2):P}
 
 /* ---------- Verlauf und Berechnung ---------- */
 function sorted(){return [...S.sessions].sort((a,b)=>(a.start||0)-(b.start||0))}
@@ -322,30 +320,26 @@ function stall(ex){
 // Ohne Programm: Wochenziel geteilt durch die Zahl der Trainings, in denen der Muskel letzte Woche vorkam.
 // Obergrenze pro Übung und Training: höchstens 5 Sätze und höchstens 2 mehr als im Programm.
 const MAXSETS=5;
+// Sätze pro Übung: Grundlage ist die Satzzahl dieser Übung beim letzten Mal (in diesem Mesozyklus, ohne Deload-Woche),
+// mindestens die Sätze aus dem Programm; beim ersten Mal das Programm, ohne Programm 3.
+// Die Erholungsfrage vor der ersten Übung eines Muskels (zusammen mit dem Feedback vom letzten Mal) ändert jede Übung
+// dieses Muskels im heutigen Training um −1, 0 oder +1 Satz (s.vdelta). Grenzen: höchstens 5 Sätze und höchstens 2 mehr
+// als im Programm. Deload: die Hälfte des Programms.
+// Steht dieselbe Übung an mehreren Programmtagen, zählt das letzte Mal an genau diesem Tag.
+function lastCount(ex,s){const st=S.settings;let n=null,nd=null;
+  for(const x of sorted()){if(x.id===s.id||(x.start||0)>=(s.start||0)||x.date<st.meso.start||weekInfo(x).deload)continue;
+    for(const it of x.items||[])if(it.ex===ex&&(it.sets||[]).length){n=nWork(x,it);if(s.dayId&&x.dayId===s.dayId)nd=n}}return nd??n}
+function setStep(rec,fb,base,pp){
+  if(rec===3||(fb&&fb.joint===2))return -1;
+  if(rec===2||(fb&&fb.effort===3))return pp!=null&&base<=pp?-1:0;
+  if(rec===0)return fb&&fb.pump===2&&fb.effort>=2?0:1;
+  return fb&&(fb.pump===0||fb.effort===0)?1:0}
+function planFor(it,s){const pp=it.pp??null;const wi=weekInfo(s);
+  if(wi.deload||wi.over)return Math.max(1,Math.round((pp??lastCount(it.ex,s)??3)/2));
+  const b=Math.max(lastCount(it.ex,s)??pp??3,pp??0);const hi=Math.min(MAXSETS,(pp??b)+2);
+  const d=clamp((s.vdelta||{})[exInfo(it.ex).m]||0,-1,1);return {b,hi,plan:clamp(b+d,1,Math.max(hi,Math.min(b,MAXSETS)))}}
 function replan(s){
-  const by={};
-  (s.items||[]).forEach((it,i)=>{const m=exInfo(it.ex).m;(by[m]=by[m]||[]).push(i)});
-  const prog=s.prog?S.programs.find(x=>x.id===s.prog):null;const wk=weekInfo(s).w;
-  for(const m in by){
-    const T=targetFor(m,s);
-    const pend=by[m].filter(i=>!(s.items[i].sets||[]).length&&!s.items[i].manual);
-    if(!pend.length)continue;
-    if(T==null){pend.forEach(i=>s.items[i].plan=s.items[i].pp??null);continue}
-    const occ=prog?prog.days.flatMap((d,di)=>d.ex.map(pex).filter(x=>exInfo(x.ex).m===m).map(x=>({di,ex:x.ex,sets:x.sets||3}))):[];
-    const fromProg=pend.filter(i=>s.items[i].pp!=null);
-    if(occ.length){const P=occ.reduce((a,o)=>a+o.sets,0);const extra=T-P;const n=occ.length;const base=Math.floor(extra/n),rem=extra-base*n;
-      const low=s.vlow&&s.vlow[m];
-      for(const i of fromProg){const k=occ.findIndex(o=>o.di===dayIdx(prog,s)&&o.ex===s.items[i].ex);const pp=s.items[i].pp;
-        s.items[i].plan=low?Math.max(1,pp-1):clamp(pp+base+(k>=0&&k<rem?1:0),1,Math.min(MAXSETS,pp+2))}}
-    // Übungen ohne Programm-Sätze (freies Training oder dazugenommen): Anteil pro Training aus der Trainingshäufigkeit
-    const free=pend.filter(i=>!occ.length||s.items[i].pp==null);if(!free.length)continue;
-    const inWeek=w=>sorted().filter(x=>x.id!==s.id&&weekInfo(x).w===w&&(x.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length));
-    const freq=Math.max(1,inWeek(wk-1).length||2);
-    const idx=inWeek(wk).filter(x=>(x.start||0)<(s.start||0)).length;
-    const doneHere=by[m].filter(i=>!free.includes(i)).reduce((a,i)=>a+Math.max((s.items[i].sets||[]).length,s.items[i].plan||0),0);
-    const share=Math.floor(T/freq)+(idx<T%freq?1:0);const budget=Math.max(0,share-doneHere);
-    const k=free.length;free.forEach((i,j)=>{s.items[i].plan=budget?clamp(Math.floor(budget/k)+(j<budget%k?1:0),1,MAXSETS):0});
-  }
+  for(const it of s.items||[]){if((it.sets||[]).length||it.manual)continue;const r=planFor(it,s);it.plan=typeof r==='number'?r:r.plan}
 }
 
 /* ---------- Speichern (IndexedDB auf diesem Gerät) ---------- */
@@ -370,21 +364,19 @@ function nextIdx(p){if(!p||!p.days.length)return 0;
   return last?(dayIdx(p,last)+1)%p.days.length:0}
 // Umstellung älterer Daten: Tage bekommen Kennungen, Trainings die Kennung ihres Tages statt der Position
 // Umstellung älterer Daten: Beinbeuger ('beuger') und Gesäß sind ein Muskel ('gesaess').
-// Wochenziele werden addiert, Feedback und Erholungsangaben übernommen, wo für Gesäß noch nichts steht.
+// Feedback und Erholungsangaben werden übernommen, wo für Gesäß noch nichts steht.
 function migrateMuscles(){const st=S.settings;if(!st)return;let ch=false;const A='beuger',B='gesaess';
-  for(const k of ['vol','mstart']){const o=st[k];if(o&&o[A]!=null){o[B]=(o[B]||0)+o[A];delete o[A];ch=true}}
-  const w=st.wstart;if(w&&w[A]){w[B]=w[B]&&w[B].w===w[A].w?{w:w[B].w,v:w[B].v+w[A].v}:(w[B]||w[A]);delete w[A];ch=true}
   for(const c of st.custom||[])if(c.m===A){c.m=B;ch=true}
   if(ch)saveSettings();
-  for(const s of S.sessions){let c=false;for(const k of ['feedback','recovery','vdelta','vcap','vlow']){const o=s[k];if(o&&A in o){if(!(B in o))o[B]=o[A];delete o[A];c=true}}if(c)saveSess(s)}
+  for(const s of S.sessions){let c=false;for(const k of ['feedback','recovery','vdelta','vcap']){const o=s[k];if(o&&A in o){if(!(B in o))o[B]=o[A];delete o[A];c=true}}if(c)saveSess(s)}
 }
 function migrateDays(){
   for(const p of S.programs)if(p.days.some(d=>!d.id)||'next' in p){delete p.next;saveProg(p)}
   for(const s of S.sessions)if(s.day!=null){const p=S.programs.find(x=>x.id===s.prog);const d=p&&p.days[s.day];if(d)s.dayId=d.id;delete s.day;saveSess(s)}
 }
 // Einstellungen aus älteren Versionen und Backups vervollständigen
-function normSettings(st){if(!st)return null;st.vol=st.vol||{};st.mstart=st.mstart||{};st.ov=st.ov||{};st.custom=st.custom||[];
-  if(st.prio){delete st.prio;st.vol={};st.mstart={}}return st}
+// Alte Felder des früheren Wochenziel-Systems (vol, mstart, wstart) und der Prioritäten werden entfernt
+function normSettings(st){if(!st)return null;st.ov=st.ov||{};st.custom=st.custom||[];for(const k of ['vol','mstart','wstart','prio'])delete st[k];return st}
 
 /* ---------- Render ---------- */
 const active=()=>S.sessions.find(s=>s.status==='aktiv');
@@ -415,13 +407,13 @@ function vSetup(){
   '<button class="btn p w" data-a="setup">'+L('Mesozyklus starten','Start mesocycle')+'</button></div>';
 }
 function musRows(){
-  const rows=MUS.map(M=>{const m=M.id;const lt=lastTrained(m);const d=lt?daysBetween(lt,today()):null;return {M,T:targetFor(m),done:setsInWeek(m),d}})
+  const rows=MUS.map(M=>{const m=M.id;const lt=lastTrained(m);const d=lt?daysBetween(lt,today()):null;return {M,T:progTarget(m),done:setsInWeek(m),d}})
     .filter(x=>x.done>0||(x.d!=null&&x.d<=14));
   if(!rows.length)return '<p class="mut" style="margin:6px 0">'+L('Noch nichts trainiert.','Nothing trained yet.')+'</p>';
   rows.sort((a,b)=>b.d-a.d);
   return rows.map(x=>{const pct=x.T?clamp(x.done/x.T*100,0,100):0;
     return '<div class="mus"><div><b>'+esc(mn(x.M.id))+'</b><div class="sm mut">'+(x.d===0?L('Zuletzt heute','Last: today'):L('Zuletzt vor '+x.d+' T.','Last: '+x.d+' d ago'))+'</div></div>'+
-    (x.T==null?'<div class="sm mut">'+L('Messwoche','Baseline week')+'</div>':'<div class="bar"><i class="'+(x.done>=x.T?'full':'')+'" style="width:'+pct+'%"></i></div>')+
+    (x.T==null?'<div></div>':'<div class="bar"><i class="'+(x.done>=x.T?'full':'')+'" style="width:'+pct+'%"></i></div>')+
     '<div class="sm"><b>'+x.done+'</b>'+(x.T==null?'':'/'+x.T)+' '+L('Sätze','sets')+'</div></div>'}).join('');
 }
 function vHome(){
@@ -455,7 +447,7 @@ function recoCard(s,i){
   const it=s.items[i];const m=exInfo(it.ex).m;
   if(s.items.findIndex(x=>exInfo(x.ex).m===m)!==i)return '';
   if(s.recovery&&s.recovery[m]!=null){const d=s.vdelta&&s.vdelta[m];const c=s.vcap&&s.vcap[m];
-    return (d?'<div class="sm mut">'+L('Wochenziel ','Weekly target ')+esc(mn(m))+': '+(d>0?'+':'')+d+' '+L('Sätze','sets')+'</div>':'')+
+    return (c?'':'<div class="sm mut">'+esc(mn(m))+': '+(d>0?L('+1 Satz pro Übung','+1 set per exercise'):d<0?L('−1 Satz pro Übung','−1 set per exercise'):L('gleich viele Sätze wie letztes Mal','same sets as last time'))+'</div>')+
       (c?'<div class="sm" style="color:var(--acc);font-weight:600">'+L('Volumen für '+esc(mn(m))+' ist am Limit. Steigere dich über Gewicht oder Wiederholungen.','Volume for '+esc(mn(m))+' is at its limit. Progress with weight or reps.')+
         (c==='pump'?' '+L('Der Pump war gering: Probier etwas leichteres Gewicht mit mehr Wiederholungen oder eine langsamere Ausführung.','Pump was low: try a bit less weight with more reps or a slower tempo.'):'')+'</div>':'')}
   const prev=sorted().filter(x=>x.id!==s.id&&x.status==='fertig'&&(x.start||0)<(s.start||0)&&x.feedback&&x.feedback[m]).pop();
@@ -482,7 +474,7 @@ function vTrain(){
       (f?'<div class="sm mut">'+(bwAt(s.date)!=null?L('Eigengewicht: ','Bodyweight: ')+fk(bwAt(s.date))+' kg · '+L('ins Feld kommt nur das Zusatzgewicht','only enter the added weight'):L('Kein Körpergewicht eingetragen (Fortschritt → Körper)','No bodyweight entered (Progress → Body)'))+'</div>':'')+
       (last?'<div class="sm mut">'+L('Letztes Mal','Last time')+' ('+fdate(last.s.date)+'): '+last.it.sets.map(x=>(isWarm(x,last.it,last.s.date)?L('Aufwärmen ','Warm-up '):'')+esc(fw(it.ex,x.w))+' × '+x.r+(x.q!=null?' @'+x.q:'')).join(', ')+'</div>':'')+
       (stall(it.ex)?'<div class="sm" style="color:var(--acc);font-weight:600">'+L('Seit 3 Einheiten kein Fortschritt. Wiederholungsbereich wechseln oder Übung tauschen?','No progress for 3 sessions. Change the rep range or swap the exercise?')+'</div>':'')+
-      '<div class="row sp" style="margin-top:6px"><span class="sm">'+(it.plan==null?'<b>'+n+'</b> '+L('Sätze · Messwoche: so viele, wie sich gut anfühlt','sets · Baseline week: as many as feel good'):'<b>'+n+'</b> / '+pl+' '+L('Sätze geplant','sets planned')+(pl===0&&n===0?L(' · Wochenziel schon erreicht',' · Weekly target already reached'):''))+'</span><span class="row"><button class="btn s" data-a="plan" data-i="'+i+'" data-d="-1" aria-label="'+L('Weniger Sätze','Fewer sets')+'">−</button><button class="btn s" data-a="plan" data-i="'+i+'" data-d="1" aria-label="'+L('Mehr Sätze','More sets')+'">+</button></span></div>'+
+      '<div class="row sp" style="margin-top:6px"><span class="sm">'+'<b>'+n+'</b> / '+pl+' '+L('Sätze geplant','sets planned')+'</span><span class="row"><button class="btn s" data-a="plan" data-i="'+i+'" data-d="-1" aria-label="'+L('Weniger Sätze','Fewer sets')+'">−</button><button class="btn s" data-a="plan" data-i="'+i+'" data-d="1" aria-label="'+L('Mehr Sätze','More sets')+'">+</button></span></div>'+
       (it.sets||[]).map((x,j)=>'<div class="logrow"><b>'+(j+1)+'</b><span>'+esc(fw(it.ex,x.w))+' × '+x.r+(x.q!=null?' · '+x.q+' RIR':'')+'</span><button class="btn s" data-a="rmset" data-i="'+i+'" data-j="'+j+'" aria-label="'+L('Satz löschen','Delete set')+'">'+L('Löschen','Delete')+'</button></div>').join('')+
       '<div class="inrow"><div><label for="w-'+i+'">'+(f?L('+ kg','+ kg'):'kg')+'</label><input class="n" id="w-'+i+'" inputmode="decimal" data-k="'+key+'" data-f="w" value="'+esc(dr.w??(sg.w??''))+'"></div>'+
       '<div><label for="r-'+i+'">'+L('Wdh.','Reps')+'</label><input class="n" id="r-'+i+'" inputmode="numeric" data-k="'+key+'" data-f="r" value="'+esc(dr.r??sg.r)+'"></div>'+
@@ -564,13 +556,13 @@ function vStr(){
   h+=ids.map(id=>{const all=exSeries(id).filter(p=>p.v>0);const pts=all.filter(p=>p.d>=ms);const last=all[all.length-1];
     const sub=pts.length>1?chg(pts,'kg')+' '+L('seit ','since ')+esc(fdate(pts[0].d)):pts.length===1?L('Verlauf ab dem 2. Training','Trend from the 2nd session'):L('In diesem Mesozyklus noch nicht trainiert','Not trained this mesocycle yet');
     return '<button class="tile" data-a="chart" data-k="ex" data-id="'+esc(id)+'"><div class="sm"><b>'+esc(exInfo(id).n)+'</b></div><div class="v">'+(last?fk(last.v)+' kg':'–')+' <span class="sm mut" style="font-family:Barlow,sans-serif;font-weight:600">1RM</span></div><div class="sm">'+sub+'</div>'+(pts.length>1?spark(pts):'')+'</button>'}).join('')+'</div>';
-  // Sätze dieser Woche gegen das Wochenziel, darunter klein die Vorwochen dieses Mesozyklus
+  // Sätze dieser Woche gegen die Sätze im Programm, darunter klein die Vorwochen dieses Mesozyklus
   const wi=weekInfo();const W=Math.max(1,Math.min(wi.w,wi.N+1));
-  const rows=MUS.map(M=>({M,T:targetFor(M.id),done:setsInWeekNo(M.id,W),prev:Array.from({length:W-1},(_,k)=>setsInWeekNo(M.id,k+1))})).filter(r=>r.done||r.prev.some(x=>x));
+  const rows=MUS.map(M=>({M,T:progTarget(M.id),done:setsInWeekNo(M.id,W),prev:Array.from({length:W-1},(_,k)=>setsInWeekNo(M.id,k+1))})).filter(r=>r.done||r.prev.some(x=>x));
   if(rows.length){
-    h+='<h2 class="h2" style="margin-top:18px">'+L('Sätze diese Woche','Sets this week')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Sätze pro Muskel in Woche '+W+' im Vergleich zu deinem Wochenziel. Darunter die Vorwochen dieses Mesozyklus.','Sets per muscle in week '+W+' compared to your weekly target. Below: the previous weeks of this mesocycle.')+'</p>'+
+    h+='<h2 class="h2" style="margin-top:18px">'+L('Sätze diese Woche','Sets this week')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Sätze pro Muskel in Woche '+W+' im Vergleich zu den Sätzen in deinem Programm. Darunter die Vorwochen dieses Mesozyklus.','Sets per muscle in week '+W+' compared to the sets in your program. Below: the previous weeks of this mesocycle.')+'</p>'+
       rows.map(r=>'<div class="mus" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto"><div><b>'+esc(mn(r.M.id))+'</b>'+(r.prev.length?'<div class="sm mut">'+r.prev.map((x,k)=>L('W','W')+(k+1)+': '+x).join(' · ')+'</div>':'')+'</div>'+
-        (r.T==null?'<div class="sm mut">'+L('Messwoche','Baseline week')+'</div>':'<div class="bar"><i class="'+(r.done>=r.T?'full':'')+'" style="width:'+clamp(r.done/r.T*100,0,100)+'%"></i></div>')+
+        (r.T==null?'<div></div>':'<div class="bar"><i class="'+(r.done>=r.T?'full':'')+'" style="width:'+clamp(r.done/r.T*100,0,100)+'%"></i></div>')+
         '<div class="sm"><b>'+r.done+'</b>'+(r.T==null?' '+(r.done===1?L('Satz','set'):L('Sätze','sets')):' / '+r.T+' '+L('Sätze','sets'))+'</div></div>').join('')+'</div>';}
   return h;
 }
@@ -652,13 +644,10 @@ function vMore(){
   '<div class="fld" style="grid-column:span 2"><label for="md">Start</label><input class="n" type="date" id="md" value="'+esc(st.meso.start)+'"></div></div>'+
   '<div class="row"><button class="btn" data-a="savemeso">'+L('Übernehmen','Apply')+'</button><button class="btn d" data-a="newmeso">'+L('Neuen Mesozyklus starten','Start new mesocycle')+'</button></div>'+
   '<p class="sm mut">'+L('Aktuell: Woche '+wi.w+'. RIR-Ziel sinkt von 3 auf 0, dann folgt 1 Deload-Woche.','Current: week '+wi.w+'. The RIR target drops from 3 to 0, then 1 deload week follows.')+'</p></div>';
-  const vm=MUS.filter(M=>baseFor(M.id)!=null);
-  h+='<h2 class="h2">'+L('Wochenziel pro Muskel','Weekly target per muscle')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Wächst mit deinem Feedback. Hier kannst du es von Hand erhöhen. Untergrenze sind die Sätze aus deinem Programm: Willst du weniger, nimm im Programm Sätze weg.','Grows with your feedback. You can raise it by hand here. The minimum is the sets in your program: for fewer, remove sets in the program.')+'</p>'+
-  (vm.length?vm.map(M=>'<div class="mus" style="grid-template-columns:minmax(0,1fr) auto"><b>'+esc(mn(M.id))+'</b><div class="row"><button class="btn s" data-a="vol" data-m="'+M.id+'" data-d="-1" aria-label="'+L('Weniger','Less')+'">−</button><b>'+baseFor(M.id)+'</b><button class="btn s" data-a="vol" data-m="'+M.id+'" data-d="1" aria-label="'+L('Mehr','More')+'">+</button></div></div>').join(''):'<p class="mut">'+L('Noch keine Werte. Sie entstehen nach deiner ersten Trainingswoche.','No values yet. They appear after your first training week.')+'</p>')+'</div>';
   h+='<h2 class="h2">Backup</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Deine Daten liegen nur auf diesem Gerät und bleiben bei Updates erhalten. Wenn du die App löschst oder die Website-Daten im Browser löschst, sind sie weg. Speichere deshalb regelmäßig ein Backup.','Your data lives only on this device and is kept through updates. If you delete the app or clear the website data in the browser, it is gone. So save a backup regularly.')+'</p><div class="row"><button class="btn" data-a="export">'+L('Backup herunterladen','Download backup')+'</button><label class="btn" for="imp" style="display:inline-flex;align-items:center">'+L('Backup einspielen','Restore backup')+'</label><input type="file" id="imp" accept=".json,application/json" hidden></div>'+
     '<p class="sm mut">'+L('Fotos sind wegen ihrer Größe nicht im normalen Backup. Sichere sie separat:','Photos are not in the normal backup because of their size. Back them up separately:')+'</p><div class="row"><button class="btn" data-a="pexport">'+L('Fotos sichern','Back up photos')+'</button><label class="btn" for="pimp" style="display:inline-flex;align-items:center">'+L('Fotos einspielen','Restore photos')+'</label><input type="file" id="pimp" accept=".json,application/json" hidden></div></div>';
   h+='<p class="sm mut" style="text-align:center">Version '+APP_VERSION+'</p>';
-  h+='<div class="card sm mut">'+L('Formeln: geschätztes Maximum (1RM) = Gewicht × (1 + (Wdh. + RIR) / 30), nach Epley. Gezählt werden nur die Sätze für den Hauptmuskel einer Übung. Erholung beim nächsten Training: längst erholt → +2 Sätze (+1 wenn es hart war), gerade rechtzeitig → +1 bei wenig Pump und leichter Anstrengung, noch Muskelkater → ±0, noch kaputt oder Gelenkschmerzen → −1.','Formulas: estimated max (1RM) = weight × (1 + (reps + RIR) / 30), after Epley. Only sets for the main muscle of an exercise count. Recovery at the next session: healed a while ago → +2 sets (+1 if it was hard), healed just in time → +1 with low pump and easy effort, still sore → ±0, still beat up or joint pain → −1.')+'</div>';
+  h+='<div class="card sm mut">'+L('Formeln: geschätztes Maximum (1RM) = Gewicht × (1 + (Wdh. + RIR) / 30), nach Epley. Gezählt werden nur die Sätze für den Hauptmuskel einer Übung. Sätze pro Übung: so viele wie letztes Mal bei dieser Übung, mindestens wie im Programm. Die Erholungsfrage ändert jede Übung des Muskels: längst erholt → +1 (außer Pump stark und Anstrengung hart), gerade rechtzeitig → +1 bei wenig Pump oder leichter Anstrengung, noch Muskelkater oder zu viel Anstrengung → ±0, am Programm −1, noch kaputt oder Gelenkschmerzen → −1. Höchstens 5 Sätze und höchstens 2 mehr als im Programm.','Formulas: estimated max (1RM) = weight × (1 + (reps + RIR) / 30), after Epley. Only sets for the main muscle of an exercise count. Sets per exercise: as many as last time for this exercise, at least the program. The recovery question changes every exercise of the muscle: healed a while ago → +1 (unless pump great and effort hard), just in time → +1 with low pump or easy effort, still sore or too much effort → ±0, at program −1, still beat up or joint pain → −1. At most 5 sets and at most 2 more than the program.')+'</div>';
   return h;
 }
 function exSheet(id){
@@ -851,12 +840,6 @@ function newSession(prog,day){
   s.items.forEach(it=>it.rirT=rirFor(weekInfo(s)));
   replan(s);S.sessions.push(s);saveSess(s);S.view='train';render();
 }
-function delta(rec,fb){
-  if(!fb)return rec===0?1:rec>=2?(rec===3?-1:0):0;
-  if(rec===3||fb.joint===2)return -1;if(rec===2||fb.effort===3)return 0;
-  if(rec===1)return (fb.pump<2&&fb.effort<2)?1:0;
-  return fb.effort>=2?1:2;
-}
 const A={
   lang:d=>{S.lang=d.l;persist('kv','lang',S.lang);render()},
   ptab:d=>{S.ptab=d.t;render()},
@@ -884,7 +867,7 @@ const A={
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'hypertrophie-tracker-fotos',v:1,photos})],{type:'application/json'}));
     a.download='Hypertrophie-Fotos '+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)},
   view:d=>{S.view=d.v;S.sheet=null;render();$('scr').scrollTop=0},
-  setup:()=>{S.settings={meso:{start:$('su-d').value||today(),weeks:+$('su-w').value},vol:{},mstart:{},ov:{},custom:[],activeProg:''};saveSettings();render()},
+  setup:()=>{S.settings={meso:{start:$('su-d').value||today(),weeks:+$('su-w').value},ov:{},custom:[],activeProg:''};saveSettings();render()},
   startfree:()=>newSession(),
   pick:d=>{const s=active();S.choice[s.id+'-'+d.i]=d.c;delete S.drafts[s.id+'-'+d.i];render()},
   pickday:()=>{S.pickDay=!S.pickDay;render()},
@@ -901,16 +884,13 @@ const A={
     delete S.drafts[s.id+'-'+i];render()},
   rmset:d=>{const s=active();s.items[+d.i].sets.splice(+d.j,1);saveSess(s);render()},
   reco:d=>{const s=active();const m=d.m,k=+d.k;const prev=S.sessions.find(x=>x.id===d.pid);const fb=prev&&prev.feedback&&prev.feedback[m];
-    const wi=weekInfo(s);const cur=baseFor(m,s);let dd=delta(k,fb);if(wi.deload||wi.over||cur==null)dd=0;
-    // Grenzen fürs Wochenziel: pro Mesozyklus-Woche höchstens +2 Sätze, im ganzen Mesozyklus höchstens 50 % über dem Startwert
-    let capped=false;
-    if(cur!=null){const st=S.settings;if(st.mstart[m]==null)st.mstart[m]=cur;st.wstart=st.wstart||{};
-      if(!st.wstart[m]||st.wstart[m].w!==wi.w)st.wstart[m]={w:wi.w,v:cur};
-      const cap=Math.min(st.wstart[m].v+2,Math.round(st.mstart[m]*1.5));
-      let nv=Math.max(progWeek(m)||1,cur+dd);if(dd>0&&nv>cap){nv=Math.max(cur,cap);capped=true}
-      dd=nv-cur;st.vol[m]=nv}
-    s.recovery=s.recovery||{};s.vdelta=s.vdelta||{};s.vcap=s.vcap||{};s.recovery[m]=k;s.vdelta[m]=dd;s.vlow=s.vlow||{};s.vlow[m]=!wi.deload&&(k>=2||!!(fb&&fb.joint===2));s.vcap[m]=capped?(fb&&fb.pump===0?'pump':'cap'):null;
-    s.items.forEach(it=>{if(exInfo(it.ex).m===m&&!it.sets.length)it.manual=false});replan(s);saveSettings();saveSess(s);render()},
+    const wi=weekInfo(s);const its=s.items.filter(it=>exInfo(it.ex).m===m&&!it.sets.length);
+    // Eine Änderung für den Muskel; die „Muskelkater“-Regel hängt davon ab, ob die erste Übung schon über dem Programm liegt
+    const r0=its.length?planFor({...its[0],manual:false},{...s,vdelta:{}}):null;
+    let dd=wi.deload||wi.over||!r0||typeof r0==='number'?0:setStep(k,fb,r0.b,its[0].pp??null);
+    const capped=dd>0&&its.some(it=>{const r=planFor(it,{...s,vdelta:{}});return typeof r!=='number'&&r.b>=r.hi});
+    s.recovery=s.recovery||{};s.vdelta=s.vdelta||{};s.vcap=s.vcap||{};s.recovery[m]=k;s.vdelta[m]=dd;s.vcap[m]=capped?(fb&&fb.pump===0?'pump':'cap'):null;
+    its.forEach(it=>it.manual=false);replan(s);saveSess(s);render()},
   finish:()=>{const s=active();if(!s.items.some(it=>it.sets.length)){ask(L('Training beenden?','Finish workout?'),L('Es wurden keine Sätze geloggt. Das Training wird verworfen.','No sets were logged. The workout will be discarded.'),L('Verwerfen','Discard'),()=>{A._del(s.id);S.sheet=null;S.view='home';render()});return}
     S.fb={};for(const it of s.items)if(it.sets.length)S.fb[exInfo(it.ex).m]={pump:1,effort:1,joint:0};S.sheet={type:'fb'};sheetR()},
   fb:d=>{S.fb[d.m][d.f]=+d.k;sheetR()},
@@ -970,10 +950,8 @@ const A={
   prm:d=>{const p=S.programs.find(x=>x.id===S.sheet.id);p.days[+d.di].ex.splice(+d.xi,1);saveProg(p);sheetR()},
   psave:()=>{S.pick=null;const p=S.programs.find(x=>x.id===S.sheet.id);const n=$('pn').value.trim();if(n)p.name=n;saveProg(p);S.progOrig=null;S.sheet=null;render()},
   savemeso:()=>{S.settings.meso={start:$('md').value||S.settings.meso.start,weeks:+$('mw').value};saveSettings();toast(L('Gespeichert.','Saved.'));render()},
-  newmeso:()=>ask(L('Neuen Mesozyklus starten?','Start new mesocycle?'),L('Start ist heute. Jeder Muskel startet in der Mitte zwischen Start- und Endwert des letzten Zyklus.','It starts today. Each muscle starts halfway between the start and end value of the last cycle.'),L('Starten','Start'),()=>{
-    const st=S.settings;for(const M of MUS){const v=baseFor(M.id);if(v==null)continue;const a=st.mstart[M.id]??v;const n=Math.max(1,Math.round((a+v)/2));st.vol[M.id]=n;st.mstart[M.id]=n}
-    st.meso={start:today(),weeks:st.meso.weeks};saveSettings();render()}),
-  vol:d=>{const m=d.m;const st=S.settings;const cur=baseFor(m)??0;const nv=Math.max(1,cur+(+d.d));if(st.mstart[m]==null)st.mstart[m]=cur||nv;st.vol[m]=nv;saveSettings();render()},
+  newmeso:()=>ask(L('Neuen Mesozyklus starten?','Start new mesocycle?'),L('Start ist heute. Die Sätze starten wieder bei deinem Programm.','It starts today. Sets start again from your program.'),L('Starten','Start'),()=>{
+    const st=S.settings;st.meso={start:today(),weeks:st.meso.weeks};saveSettings();render()}),
   export:()=>{const data=JSON.stringify({app:'hypertrophie-tracker',v:1,exported:new Date().toISOString(),settings:S.settings,sessions:S.sessions,programs:S.programs,measures:S.measures},null,1);
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='Hypertrophie-Backup '+today()+'.json';
     document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
