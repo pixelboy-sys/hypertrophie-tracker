@@ -60,7 +60,7 @@ main{max-width:760px;margin:0 auto;padding:14px 12px}
 .h2{font-size:24px;margin:6px 2px 10px}
 .bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;flex:1;min-width:80px}
 .bar i{display:block;height:100%;background:var(--acc)}
-.bar i.full{background:var(--ok)}
+
 .tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--acc2);color:var(--acc)}
 .tag.g{background:transparent;border:1px solid var(--line);color:var(--mut)}
 .mus{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -175,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.20';
+const APP_VERSION='3.21';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -413,7 +413,7 @@ function musRows(){
   rows.sort((a,b)=>b.d-a.d);
   return rows.map(x=>{const pct=x.T?clamp(x.done/x.T*100,0,100):0;
     return '<div class="mus"><div><b>'+esc(mn(x.M.id))+'</b><div class="sm mut">'+(x.d===0?L('Zuletzt heute','Last: today'):L('Zuletzt vor '+x.d+' T.','Last: '+x.d+' d ago'))+'</div></div>'+
-    (x.T==null?'<div></div>':'<div class="bar"><i class="'+(x.done>=x.T?'full':'')+'" style="width:'+pct+'%"></i></div>')+
+    (x.T==null?'<div></div>':'<div class="bar"><i style="width:'+pct+'%;background:'+barCol(x.done,x.T)+'"></i></div>')+
     '<div class="sm"><b>'+x.done+'</b>'+(x.T==null?'':'/'+x.T)+' '+L('Sätze','sets')+'</div></div>'}).join('');
 }
 function vHome(){
@@ -513,10 +513,10 @@ function vLog(){
 }
 /* ---------- Fortschritt: Kraft, Körper, Fotos ---------- */
 // Körpermaße: id, deutsch, englisch, Einheit
-const MEAS=()=>[[L('Allgemein','General'),[['weight',L('Gewicht','Weight'),'kg'],['bf',L('Körperfett','Body fat'),'%']]],
- [L('Oberkörper','Upper body'),[['neck',L('Nacken','Neck'),'cm'],['shoulders',L('Schultern','Shoulders'),'cm'],['chest',L('Brust','Chest'),'cm'],['waist',L('Taille','Waist'),'cm'],['belly',L('Bauch (Nabelhöhe)','Belly (navel height)'),'cm']]],
- [L('Arme','Arms'),[['bic_l',L('Bizeps links','Biceps left'),'cm'],['bic_r',L('Bizeps rechts','Biceps right'),'cm'],['fa_l',L('Unterarm links','Forearm left'),'cm'],['fa_r',L('Unterarm rechts','Forearm right'),'cm']]],
- [L('Unterkörper','Lower body'),[['hip',L('Hüfte','Hips'),'cm'],['glutes',L('Po','Glutes'),'cm'],['thigh_l',L('Oberschenkel links','Thigh left'),'cm'],['thigh_r',L('Oberschenkel rechts','Thigh right'),'cm'],['calf_l',L('Wade links','Calf left'),'cm'],['calf_r',L('Wade rechts','Calf right'),'cm']]]];
+const MEAS=()=>[[L('Allgemein','General'),[['weight',L('Gewicht','Weight'),'kg',0],['bf',L('Körperfett','Body fat'),'%',-1]]],
+ [L('Oberkörper','Upper body'),[['neck',L('Nacken','Neck'),'cm',1],['shoulders',L('Schultern','Shoulders'),'cm',1],['chest',L('Brust','Chest'),'cm',1],['waist',L('Taille','Waist'),'cm',-1],['belly',L('Bauch (Nabelhöhe)','Belly (navel height)'),'cm',-1]]],
+ [L('Arme','Arms'),[['bic_l',L('Bizeps links','Biceps left'),'cm',1],['bic_r',L('Bizeps rechts','Biceps right'),'cm',1],['fa_l',L('Unterarm links','Forearm left'),'cm',1],['fa_r',L('Unterarm rechts','Forearm right'),'cm',1]]],
+ [L('Unterkörper','Lower body'),[['hip',L('Hüfte','Hips'),'cm',-1],['glutes',L('Po','Glutes'),'cm',1],['thigh_l',L('Oberschenkel links','Thigh left'),'cm',1],['thigh_r',L('Oberschenkel rechts','Thigh right'),'cm',1],['calf_l',L('Wade links','Calf left'),'cm',1],['calf_r',L('Wade rechts','Calf right'),'cm',1]]]];
 const measInfo=k=>MEAS().flatMap(g=>g[1]).find(x=>x[0]===k);
 const POSES=()=>[['front',L('Vorne','Front')],['side',L('Seite','Side')],['back',L('Hinten','Back')]];
 const purl={};const photoUrl=ph=>purl[ph.id]||(purl[ph.id]=URL.createObjectURL(ph.blob));
@@ -524,8 +524,11 @@ function measSeries(k){return [...S.measures].filter(m=>m.v&&m.v[k]!=null).sort(
 function exSeries(id){return hist(id).map(x=>({d:x.s.date,v:Math.round(e1(topSet(x.it,x.s.date),x.it.rirT,id,x.s.date)*10)/10}))}
 function spark(pts){if(pts.length<2)return '';const vs=pts.map(p=>p.v),mn=Math.min(...vs),mx=Math.max(...vs),r=mx-mn||1;
   return '<svg viewBox="0 0 100 28" class="chart" style="height:28px" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke" points="'+pts.map((p,i)=>(i/(pts.length-1)*100).toFixed(1)+','+(26-(p.v-mn)/r*24).toFixed(1)).join(' ')+'"/></svg>'}
-// Kraft: mehr ist besser (grün/rot). Körpermaße: ob mehr oder weniger gut ist, hängt vom Ziel ab, daher neutral.
-function chg(pts,unit,neutral){if(pts.length<2)return '';const d=Math.round((pts[pts.length-1].v-pts[0].v)*10)/10;return '<span class="'+(neutral?'':d>0?'up':d<0?'dn':'mut')+'">'+(d>0?'+':d===0?'±':'')+fk(d)+' '+unit+'</span>'}
+// Veränderung grün, wenn sie in die gute Richtung geht, rot sonst. dir: 1 = mehr ist gut (Kraft, Umfänge),
+// -1 = weniger ist gut (Körperfett, Taille, Bauch, Hüfte), 0 = neutral (Körpergewicht, hängt vom Ziel ab).
+function chg(pts,unit,dir=1){if(pts.length<2)return '';const d=Math.round((pts[pts.length-1].v-pts[0].v)*10)/10;const g=d*dir;return '<span class="'+(g>0?'up':g<0?'dn':'mut')+'">'+(d>0?'+':d===0?'±':'')+fk(d)+' '+unit+'</span>'}
+// Balkenfarbe für Sätze: von Rot zu Grün, je näher am Ziel desto grüner (ab 100 % ganz grün)
+function barCol(done,T){const r=clamp(done/T,0,1);return 'color-mix(in oklab,var(--ok) '+Math.round(Math.pow(r,1.5)*100)+'%,var(--acc))'}
 // Großer Graph: Datum auf der x-Achse; Tage mit Fotos bekommen unten einen Punkt, der das Foto öffnet
 function bigChart(pts,unit,withPhotos){
   if(!pts.length)return '<p class="mut">'+L('Noch keine Daten.','No data yet.')+'</p>';
@@ -562,7 +565,7 @@ function vStr(){
   if(rows.length){
     h+='<h2 class="h2" style="margin-top:18px">'+L('Sätze diese Woche','Sets this week')+'</h2><div class="card"><p class="sm mut" style="margin-top:0">'+L('Sätze pro Muskel in Woche '+W+' im Vergleich zu den Sätzen in deinem Programm. Darunter die Vorwochen dieses Mesozyklus.','Sets per muscle in week '+W+' compared to the sets in your program. Below: the previous weeks of this mesocycle.')+'</p>'+
       rows.map(r=>'<div class="mus" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto"><div><b>'+esc(mn(r.M.id))+'</b>'+(r.prev.length?'<div class="sm mut">'+r.prev.map((x,k)=>L('W','W')+(k+1)+': '+x).join(' · ')+'</div>':'')+'</div>'+
-        (r.T==null?'<div></div>':'<div class="bar"><i class="'+(r.done>=r.T?'full':'')+'" style="width:'+clamp(r.done/r.T*100,0,100)+'%"></i></div>')+
+        (r.T==null?'<div></div>':'<div class="bar"><i style="width:'+clamp(r.done/r.T*100,0,100)+'%;background:'+barCol(r.done,r.T)+'"></i></div>')+
         '<div class="sm"><b>'+r.done+'</b>'+(r.T==null?' '+(r.done===1?L('Satz','set'):L('Sätze','sets')):' / '+r.T+' '+L('Sätze','sets'))+'</div></div>').join('')+'</div>';}
   return h;
 }
@@ -571,7 +574,7 @@ function vBody(){
   const have=MEAS().flatMap(g=>g[1]).filter(([k])=>measSeries(k).length);
   if(!have.length)return h+'<div class="card mut" style="margin-top:12px">'+L('Noch keine Messungen. Trag dein Gewicht und die Maße ein, die du verfolgen willst. Leere Felder sind kein Problem.','No measurements yet. Enter your weight and the measurements you want to track. Empty fields are fine.')+'</div>';
   h+='<div class="tiles" style="margin-top:12px">'+have.map(([k,t,u])=>{const pts=measSeries(k);const last=pts[pts.length-1];
-    return '<button class="tile" data-a="chart" data-k="m" data-id="'+k+'"><div class="sm"><b>'+esc(t)+'</b></div><div class="v">'+fk(last.v)+' '+u+'</div><div class="sm">'+(pts.length>1?chg(pts,u,true):esc(fdate(last.d)))+'</div>'+spark(pts)+'</button>'}).join('')+'</div>';
+    return '<button class="tile" data-a="chart" data-k="m" data-id="'+k+'"><div class="sm"><b>'+esc(t)+'</b></div><div class="v">'+fk(last.v)+' '+u+'</div><div class="sm">'+(pts.length>1?chg(pts,u,measInfo(k)[3]):esc(fdate(last.d)))+'</div>'+spark(pts)+'</button>'}).join('')+'</div>';
   h+='<h2 class="h2" style="margin-top:18px">'+L('Einträge','Entries')+'</h2>'+[...S.measures].sort((a,b)=>a.date<b.date?1:-1).map(m=>{const n=Object.keys(m.v||{}).length;
     return '<div class="card row sp"><div><b>'+esc(fdate(m.date))+'</b><div class="sm mut">'+(m.v.weight!=null?fk(m.v.weight)+' kg · ':'')+n+' '+L('Werte','values')+'</div></div><button class="btn s" data-a="measedit" data-id="'+esc(m.id)+'">'+L('Bearbeiten','Edit')+'</button></div>'}).join('');
   return h;
