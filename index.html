@@ -175,7 +175,7 @@ const EFF=()=>L(['Leicht','Passend','Hart','Zu viel'],['Easy','Just right','Hard
 const JOINT=()=>L(['Alles gut','Leichtes Ziehen','Schmerzen'],['Fine','Slight discomfort','Pain']);
 const RECO=()=>L(['Längst erholt','Gerade rechtzeitig erholt','Noch Muskelkater','Noch richtig kaputt'],['Healed a while ago','Healed just in time','Still sore','Still very beat up']);
 
-const APP_VERSION='3.18';
+const APP_VERSION='3.19';
 const S={choice:{},ptab:'log',measures:[],photos:[],viewer:null,pose:'front',lang:'de',settings:null,sLoaded:false,sessions:[],programs:[],view:'home',sheet:null,drafts:{},err:'',q:''};
 let idb=null;
 const $=id=>document.getElementById(id);
@@ -203,25 +203,36 @@ function exInfo(id){
 function allEx(){return [...LIB.map(l=>l[0]),...((S.settings&&S.settings.custom)||[]).map(c=>c.id)].map(exInfo)}
 
 /* ---------- Mesozyklus ---------- */
-function weekInfo(date){
+// Woche = ein Durchlauf durch das Programm (Mikrozyklus). Eine neue Woche beginnt erst, wenn ein Programmtag
+// trainiert wird, der in der laufenden Woche schon dran war. Ruhetage, Verschieben und ausgelassene Tage zählen nicht.
+// Freie Trainings gehören zur laufenden Woche. Nur Trainings ab dem Start des Mesozyklus zählen.
+let WK=null;
+function weekMap(){const st=S.settings;const ss=sorted().filter(s=>s.date>=st.meso.start);
+  const sig=st.meso.start+'|'+ss.map(s=>s.id+':'+(s.dayId||'')).join(',');if(WK&&WK.sig===sig)return WK;
+  const m={};let w=1,seen=new Set();
+  for(const s of ss){if(s.dayId&&seen.has(s.dayId)){w++;seen=new Set()}if(s.dayId)seen.add(s.dayId);m[s.id]=w}
+  return WK={sig,m,w,seen}}
+// s: ein Training (auch ein noch nicht gespeichertes) oder nichts für die aktuelle Woche
+function weekInfo(s){
   const st=S.settings;if(!st||!st.meso)return {w:1,N:4,deload:false,over:false};
-  const N=st.meso.weeks;const w=Math.floor(daysBetween(st.meso.start,date||today())/7)+1;
-  return {w,N,deload:w===N+1,over:w>N+1,before:w<1};
+  const N=st.meso.weeks;const W=weekMap();
+  const w=s&&W.m[s.id]!=null?W.m[s.id]:W.w+(s&&s.dayId&&W.seen.has(s.dayId)?1:0);
+  return {w,N,deload:w===N+1,over:w>N+1,before:today()<st.meso.start};
 }
 function rirFor(wi){if(wi.deload||wi.over)return 4;const w=clamp(wi.w,1,wi.N);return wi.N<=1?2:Math.max(0,Math.round(3*(wi.N-w)/(wi.N-1)))}
 // Wochenziel eines Muskels: gespeicherter Wert, sonst die Satzzahl der letzten Woche mit Sätzen in diesem Mesozyklus (Messwoche).
 // Untergrenze: die Wochensätze des aktiven Programms. Eine verpasste oder kürzere Woche zieht das Wochenziel nicht darunter.
-function setsInWeekNo(m,k){let n=0;for(const s of S.sessions){if(weekInfo(s.date).w!==k)continue;for(const it of s.items||[])if(exInfo(it.ex).m===m)n+=nWork(s,it)}return n}
+function setsInWeekNo(m,k){let n=0;for(const s of S.sessions){if(weekInfo(s).w!==k)continue;for(const it of s.items||[])if(exInfo(it.ex).m===m)n+=nWork(s,it)}return n}
 function progWeek(m){const p=S.settings&&S.programs.find(x=>x.id===S.settings.activeProg);if(!p)return 0;
   return p.days.reduce((a,d)=>a+d.ex.map(pex).filter(x=>exInfo(x.ex).m===m).reduce((b,x)=>b+(x.sets||3),0),0)}
-function baseFor(m,date){const P=progWeek(m);const v=S.settings&&S.settings.vol&&S.settings.vol[m];if(v!=null)return Math.max(v,P);const w=weekInfo(date).w;for(let k=w-1;k>=1;k--){const n=setsInWeekNo(m,k);if(n>0)return Math.max(n,P)}return P||null}
-function targetFor(m,date){const b=baseFor(m,date);if(b==null)return null;return weekInfo(date).deload?Math.ceil(b/2):b}
+function baseFor(m,sess){const P=progWeek(m);const v=S.settings&&S.settings.vol&&S.settings.vol[m];if(v!=null)return Math.max(v,P);const w=weekInfo(sess).w;for(let k=w-1;k>=1;k--){const n=setsInWeekNo(m,k);if(n>0)return Math.max(n,P)}return P||null}
+function targetFor(m,sess){const b=baseFor(m,sess);if(b==null)return null;return weekInfo(sess).deload?Math.ceil(b/2):b}
 
 /* ---------- Verlauf und Berechnung ---------- */
 function sorted(){return [...S.sessions].sort((a,b)=>(a.start||0)-(b.start||0))}
-function setsInWeek(m,date,exclSid){
-  const wi=weekInfo(date);let n=0;
-  for(const s of S.sessions){if(s.id===exclSid)continue;if(weekInfo(s.date).w!==wi.w)continue;for(const it of s.items||[])if(exInfo(it.ex).m===m)n+=nWork(s,it)}
+function setsInWeek(m,sess,exclSid){
+  const wi=weekInfo(sess);let n=0;
+  for(const s of S.sessions){if(s.id===exclSid)continue;if(weekInfo(s).w!==wi.w)continue;for(const it of s.items||[])if(exInfo(it.ex).m===m)n+=nWork(s,it)}
   return n;
 }
 function lastTrained(m){let best=null;for(const s of S.sessions){if(!(s.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length))continue;if(!best||s.date>best)best=s.date}return best}
@@ -261,7 +272,7 @@ function roundStep(x,s){if(!s)return Math.round(x*2)/2;return Math.max(0,Math.ro
 // Passt gar keins (Sprung zu groß), bleibt das Gewicht und es kommen Wiederholungen dazu.
 // choice: 'w' (Gewicht hoch) oder 'r' (weiter Wiederholungen), nur wenn beides sinnvoll ist
 function suggest(ex,sess,choice){
-  const e=exInfo(ex);const wi=weekInfo(sess.date);const rirT=rirFor(wi);const [lo,hi]=e.r;const mid=Math.round((lo+hi)/2);const f=BWF[ex];
+  const e=exInfo(ex);const wi=weekInfo(sess);const rirT=rirFor(wi);const [lo,hi]=e.r;const mid=Math.round((lo+hi)/2);const f=BWF[ex];
   const h=hist(ex,sess.id);
   if(!h.length)return f?{w:0,r:mid,q:rirT,txt:L('Erstes Mal: ohne Zusatzgewicht, so viele saubere Wiederholungen, dass noch '+rirT+' im Tank sind.','First time: no added weight, as many clean reps as leave '+rirT+' in reserve.')}
     :{w:null,r:mid,q:rirT,txt:L('Erstes Mal: Wähle ein Gewicht, mit dem du ca. '+mid+' Wdh. schaffst und noch '+rirT+' Wdh. im Tank hast.','First time: pick a weight you can do for about '+mid+' reps with '+rirT+' reps in reserve.')};
@@ -314,9 +325,9 @@ const MAXSETS=5;
 function replan(s){
   const by={};
   (s.items||[]).forEach((it,i)=>{const m=exInfo(it.ex).m;(by[m]=by[m]||[]).push(i)});
-  const prog=s.prog?S.programs.find(x=>x.id===s.prog):null;const wk=weekInfo(s.date).w;
+  const prog=s.prog?S.programs.find(x=>x.id===s.prog):null;const wk=weekInfo(s).w;
   for(const m in by){
-    const T=targetFor(m,s.date);
+    const T=targetFor(m,s);
     const pend=by[m].filter(i=>!(s.items[i].sets||[]).length&&!s.items[i].manual);
     if(!pend.length)continue;
     if(T==null){pend.forEach(i=>s.items[i].plan=s.items[i].pp??null);continue}
@@ -328,7 +339,7 @@ function replan(s){
         s.items[i].plan=low?Math.max(1,pp-1):clamp(pp+base+(k>=0&&k<rem?1:0),1,Math.min(MAXSETS,pp+2))}}
     // Übungen ohne Programm-Sätze (freies Training oder dazugenommen): Anteil pro Training aus der Trainingshäufigkeit
     const free=pend.filter(i=>!occ.length||s.items[i].pp==null);if(!free.length)continue;
-    const inWeek=w=>sorted().filter(x=>x.id!==s.id&&weekInfo(x.date).w===w&&(x.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length));
+    const inWeek=w=>sorted().filter(x=>x.id!==s.id&&weekInfo(x).w===w&&(x.items||[]).some(it=>exInfo(it.ex).m===m&&(it.sets||[]).length));
     const freq=Math.max(1,inWeek(wk-1).length||2);
     const idx=inWeek(wk).filter(x=>(x.start||0)<(s.start||0)).length;
     const doneHere=by[m].filter(i=>!free.includes(i)).reduce((a,i)=>a+Math.max((s.items[i].sets||[]).length,s.items[i].plan||0),0);
@@ -478,7 +489,7 @@ function vTrain(){
       '<div><label for="q-'+i+'">RIR</label><select class="n" id="q-'+i+'" data-k="'+key+'" data-f="q">'+['','0','1','2','3','4','5'].map(v=>'<option value="'+v+'"'+(String(dr.q??sg.q)===v?' selected':'')+'>'+(v===''?'?':v)+'</option>').join('')+'</select></div>'+
       '<button class="btn p" data-a="log" data-i="'+i+'">'+L('Satz','Set')+' ✓</button></div></div>';
   });
-  const wi=weekInfo(s.date);
+  const wi=weekInfo(s);
 
   h+='<div class="card"><h3 style="font-size:20px">'+L('Übung hinzufügen','Add exercise')+'</h3><input class="n" style="text-align:left;margin-top:8px" id="exsearch" data-free="1" placeholder="'+L('Übung suchen, z. B. Lateral Raise','Search exercise, e.g. Lateral Raise')+'" value="'+esc(S.q.startsWith('@')?'':S.q)+'">'+exChips(S.q,'mchip','')+'<div class="res" id="res"></div></div>';
   h+='<div class="row"><button class="btn p" style="flex:1" data-a="finish">'+L('Training beenden','Finish workout')+'</button><button class="btn d" data-a="discard">'+L('Verwerfen','Discard')+'</button></div>';
@@ -503,7 +514,7 @@ function pickR(){const r=$('pkres');if(!r||!S.pick)return;r.innerHTML=exResults(
 function vLog(){
   const ss=sorted().filter(s=>s.status==='fertig').reverse();
   if(!ss.length)return '<div class="card mut">'+L('Noch keine abgeschlossenen Trainings.','No finished workouts yet.')+'</div>';
-  return ss.slice(0,120).map(s=>{const wi=weekInfo(s.date);const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
+  return ss.slice(0,120).map(s=>{const wi=weekInfo(s);const p=s.prog?S.programs.find(x=>x.id===s.prog):null;
     return '<div class="card"><div class="row sp"><b>'+fdate(s.date)+'</b><span class="sm mut">'+(p?esc(p.days[dayIdx(p,s)]?.name||''):L('Frei','Free'))+' · '+L('Woche ','Week ')+wi.w+'</span></div>'+
     (s.items||[]).map(it=>'<div class="sm"><button class="btn s" style="border:0;padding:2px 0;min-height:32px;background:none;text-decoration:underline" data-a="exsheet" data-ex="'+esc(it.ex)+'">'+esc(exInfo(it.ex).n)+'</button>: '+it.sets.map(x=>esc(fw(it.ex,x.w))+' × '+x.r).join(', ')+'</div>').join('')+
     '<div class="row" style="margin-top:6px"><button class="btn s d" data-a="delsess" data-id="'+esc(s.id)+'">'+L('Training löschen','Delete workout')+'</button></div></div>'}).join('');
@@ -837,7 +848,7 @@ function genSheet(){
 function newSession(prog,day){
   const s={id:uidg(),date:today(),start:Date.now(),status:'aktiv',items:[],feedback:{},recovery:{},vdelta:{}};
   if(prog){for(const d of prog.days)if(!d.id){saveProg(prog);break}s.prog=prog.id;s.dayId=prog.days[day].id;s.items=prog.days[day].ex.map(pex).map(x=>({ex:x.ex,sets:[],pp:x.sets??null}))}
-  s.items.forEach(it=>it.rirT=rirFor(weekInfo(s.date)));
+  s.items.forEach(it=>it.rirT=rirFor(weekInfo(s)));
   replan(s);S.sessions.push(s);saveSess(s);S.view='train';render();
 }
 function delta(rec,fb){
@@ -879,7 +890,7 @@ const A={
   pickday:()=>{S.pickDay=!S.pickDay;render()},
   startprog:d=>{S.pickDay=false;const p=S.programs.find(x=>x.id===S.settings.activeProg);if(p)newSession(p,+d.i)},
   mchip:d=>{S.q=S.q==='@'+d.m?'':'@'+d.m;render()},
-  addex:d=>{const s=active();s.items.push({ex:d.ex,sets:[],rirT:rirFor(weekInfo(s.date))});replan(s);saveSess(s);S.q='';render()},
+  addex:d=>{const s=active();s.items.push({ex:d.ex,sets:[],rirT:rirFor(weekInfo(s))});replan(s);saveSess(s);S.q='';render()},
   rmitem:d=>{const s=active();const it=s.items[+d.i];const go=()=>{s.items.splice(+d.i,1);replan(s);saveSess(s);S.sheet=null;render()};if(it.sets.length)ask(L('Übung entfernen?','Remove exercise?'),L('Die geloggten Sätze dieser Übung werden gelöscht.','The logged sets of this exercise will be deleted.'),L('Entfernen','Remove'),go);else go()},
   plan:d=>{const s=active();const it=s.items[+d.i];it.plan=Math.max(0,(it.plan||0)+(+d.d));it.manual=true;saveSess(s);render()},
   log:d=>{const s=active();const i=+d.i;const it=s.items[i];
@@ -890,7 +901,7 @@ const A={
     delete S.drafts[s.id+'-'+i];render()},
   rmset:d=>{const s=active();s.items[+d.i].sets.splice(+d.j,1);saveSess(s);render()},
   reco:d=>{const s=active();const m=d.m,k=+d.k;const prev=S.sessions.find(x=>x.id===d.pid);const fb=prev&&prev.feedback&&prev.feedback[m];
-    const wi=weekInfo(s.date);const cur=baseFor(m,s.date);let dd=delta(k,fb);if(wi.deload||wi.over||cur==null)dd=0;
+    const wi=weekInfo(s);const cur=baseFor(m,s);let dd=delta(k,fb);if(wi.deload||wi.over||cur==null)dd=0;
     // Grenzen fürs Wochenziel: pro Mesozyklus-Woche höchstens +2 Sätze, im ganzen Mesozyklus höchstens 50 % über dem Startwert
     let capped=false;
     if(cur!=null){const st=S.settings;if(st.mstart[m]==null)st.mstart[m]=cur;st.wstart=st.wstart||{};
@@ -926,7 +937,7 @@ const A={
     const back=S.sheet.back;
     if(back){const p=S.programs.find(x=>x.id===back.prog);if(p){p.days[back.di].ex.push({ex:c.id,sets:3});saveProg(p)}S.pick={di:back.di,q:''};S.sheet={type:'prog',id:back.prog};render();return}
     S.sheet=null;S.q='';
-    const s=active();if(s){s.items.push({ex:c.id,sets:[],rirT:rirFor(weekInfo(s.date))});replan(s);saveSess(s)}render()},
+    const s=active();if(s){s.items.push({ex:c.id,sets:[],rirT:rirFor(weekInfo(s))});replan(s);saveSess(s)}render()},
   close:()=>{if(S.sheet&&S.sheet.type==='confirm'){S.sheet=S.sheet.prev||null;sheetR();return}
     if(S.sheet&&S.sheet.type==='prog'){dropProg();S.sheet=null;S.pick=null;render();return}
     const b=S.sheet&&S.sheet.back;S.sheet=b?{type:'prog',id:b.prog}:null;if(!b)S.pick=null;sheetR()},
